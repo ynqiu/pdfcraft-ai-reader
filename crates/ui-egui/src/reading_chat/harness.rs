@@ -102,6 +102,14 @@ impl ModelCatalog {
     pub(super) fn loading(&self) -> bool {
         self.pending.is_some()
     }
+
+    pub(super) fn default_choice_label(&self) -> String {
+        let label = tl!("Default model");
+        match self.models.iter().find(|model| model.id.is_empty()) {
+            Some(default) => format!("{label} · {}", default.name),
+            None => label.to_owned(),
+        }
+    }
 }
 
 pub(super) struct Client {
@@ -165,9 +173,18 @@ impl Client {
         self.checked && !self.available()
     }
 
-    pub(super) fn label(&self) -> &str {
+    pub(super) fn recipient_label(&self) -> &str {
         let model = self.effective_model();
         if model.is_empty() { self.kind.default_label() } else { model }
+    }
+
+    pub(super) fn label(&self) -> &str {
+        if self.kind == Kind::Claude
+            && let Some(model) = self.known_models().iter().find(|model| model.id == self.effective_model())
+        {
+            return &model.name;
+        }
+        self.recipient_label()
     }
 
     pub(super) fn detected_model(&self) -> Option<&str> {
@@ -242,8 +259,8 @@ impl Client {
         };
         if matches!(self.kind, Kind::Codex | Kind::Claude) {
             let label = if self.kind == Kind::Codex { tl!("Codex model") } else { tl!("Claude model (optional)") };
-            let selected = if self.model.trim().is_empty() { tl!("Default model") } else { self.model.trim() };
-            super::picker_rows::settings_dropdown(ui, label, selected.to_owned(), |ui| {
+            let selected = if self.model.trim().is_empty() { self.catalog.default_choice_label() } else { self.label().to_owned() };
+            super::picker_rows::settings_dropdown(ui, label, selected, |ui| {
                 if let Some(model) = super::model_picker::cli_choices(ui, self, true) {
                     self.model = model;
                     ui.close();
@@ -449,6 +466,13 @@ impl Request {
             if let Some(value) = env::var_os(key) {
                 cmd.env(key, value);
             }
+        }
+        // Claude Code uses the macOS account name to find its saved sign-in in Keychain.
+        #[cfg(target_os = "macos")]
+        if self.kind == Kind::Claude
+            && let Some(user) = env::var_os("USER")
+        {
+            cmd.env("USER", user);
         }
         // An npm-installed CLI also needs its Node interpreter when launched from Finder.
         if let Ok(search_path) = env::join_paths(executable_dirs()) {

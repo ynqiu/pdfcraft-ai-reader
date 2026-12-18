@@ -192,8 +192,11 @@ impl ReadingChat {
         if self.service == Service::Local && !ui.is_sizing_pass() {
             self.models.update(ui.ctx());
         }
-        if !ui.is_sizing_pass() {
+        if !ui.is_sizing_pass() && !craft::ui::runtime::measure::active(ui.ctx()) {
             self.harnesses.discover();
+            if self.service == Service::ClaudeCode && self.harnesses.claude.available() {
+                self.harnesses.claude.models(ui.ctx(), false);
+            }
         }
         let was_open = self.settings_open;
         let model = match self.service {
@@ -306,7 +309,9 @@ impl ReadingChat {
 
     fn access_destination(&self) -> String {
         let (host, _) = self.destination();
-        format!("{} · {}", host.unwrap_or_default(), self.picker_label())
+        // Consent stays tied to the model argument, including while its display name is being fetched.
+        let model = self.harnesses.get(self.service).map_or_else(|| self.picker_label(), |client| client.recipient_label());
+        format!("{} · {model}", host.unwrap_or_default())
     }
 }
 

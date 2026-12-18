@@ -402,7 +402,7 @@ fn cli_choices_with_saved(ui: &mut Ui, client: &mut super::harness::Client, acti
     let mut picked = None;
     ui.push_id(("cli-model-choices", name), |ui| {
         picker_rows::catalog_scroll(ui, "cli-model-scroll").show(ui, |ui| {
-            if picker_rows::model(ui, tl!("Default model"), active && current.is_empty()).clicked() {
+            if picker_rows::model(ui, &catalog.default_choice_label(), active && current.is_empty()).clicked() {
                 picked = Some(String::new());
             }
             let manual = (!current.is_empty()).then_some(current.as_str());
@@ -411,7 +411,7 @@ fn cli_choices_with_saved(ui: &mut Ui, client: &mut super::harness::Client, acti
                     picked = Some(id.to_owned());
                 }
             }
-            for item in &catalog.models {
+            for item in catalog.models.iter().filter(|item| !item.id.is_empty()) {
                 let row = picker_rows::model(ui, &item.name, active && current == item.id);
                 ui.ctx().accesskit_node_builder(row.id, |node| node.set_value(item.id.as_str()));
                 if row.on_hover_text(&item.id).clicked() {
@@ -536,6 +536,40 @@ mod tests {
         assert!(fixture.by_label("Example Reasoner").is_some(), "Enter on the focused assistant reopens its model list");
         click(&mut fixture, tl!("Default model"));
         assert!(reading.borrow().harnesses.codex.model.is_empty());
+    }
+
+    #[test]
+    fn claude_settings_show_resolved_versions_and_keep_the_selected_cli_argument() {
+        use super::super::harness::{Harnesses, model_catalog::Model};
+        use craft::ui::testing::Fixture;
+        use std::{cell::RefCell, rc::Rc};
+
+        let mut chat = ReadingChat { service: Service::ClaudeCode, harnesses: Harnesses::unavailable(), ..Default::default() };
+        chat.harnesses.claude.model = "opus".into();
+        let recipient = chat.access_destination();
+        let entry =
+            |id: &str, name: &str| Model { id: id.into(), name: name.into(), is_default: id.is_empty(), efforts: vec![], default_effort: None };
+        chat.harnesses.claude.with_models(vec![entry("", "Opus 5.1"), entry("opus", "Opus 5.1"), entry("sonnet", "Sonnet 5.0")]);
+        let reading = Rc::new(RefCell::new(chat));
+        let panel = reading.clone();
+        let mut ui = Fixture::new(move |ui| panel.borrow_mut().harnesses.claude.settings(ui));
+        ui.settle();
+        let label = tl!("Claude model (optional)");
+        let default = format!("{} · Opus 5.1", tl!("Default model"));
+        let field = ui.by_label(label).unwrap();
+        assert_eq!(ui.tree().value_of(field.node), Some("Opus 5.1"));
+        assert_eq!(reading.borrow().picker_label(), "Opus 5.1");
+        assert_eq!(reading.borrow().access_destination(), recipient);
+        ui.click(&field).settle();
+        let sonnet = ui.by_label("Sonnet 5.0").unwrap();
+        assert_eq!(ui.tree().value_of(sonnet.node), Some("sonnet"));
+        ui.click(&sonnet).settle();
+        assert_eq!(reading.borrow().harnesses.claude.effective_model(), "sonnet");
+        assert_eq!(reading.borrow().picker_label(), "Sonnet 5.0");
+        ui.click(&ui.by_label(label).unwrap()).settle();
+        ui.click(&ui.by_label(&default).unwrap()).settle();
+        assert!(reading.borrow().harnesses.claude.effective_model().is_empty());
+        assert_eq!(ui.tree().value_of(ui.by_label(label).unwrap().node), Some(default.as_str()));
     }
 
     #[test]
