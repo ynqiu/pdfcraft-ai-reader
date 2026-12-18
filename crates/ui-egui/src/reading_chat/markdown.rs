@@ -181,23 +181,12 @@ fn group_blocks(blocks: Vec<FBlock>) -> Vec<Block> {
     grouped
 }
 
-// A wide or detached sidebar should still read as a column of prose. Tables and code
-// retain the available working width, while narrow sidebars use every available point.
-fn prose_width(ui: &Ui, em: f32) -> f32 {
-    ui.available_width().min(40.0 * em)
-}
-
 pub(super) fn show(ui: &mut Ui, source: &str, measured: &mut Measurements, visible: Option<HistoryViewport<'_>>) {
     let em = Env::of(ui).tokens.typography.body_large.size;
     let answer = ui.memory_mut(|memory| Arc::clone(memory.caches.cache::<FrameCache<Arc<Answer>, Parse>>().get(source)));
     match answer.as_ref() {
         Answer::Plain(plain) => {
-            let response = ui
-                .scope(|ui| {
-                    ui.set_max_width(prose_width(ui, em));
-                    plain.show(ui, source, em)
-                })
-                .inner;
+            let response = plain.show(ui, source, em);
             if let Some(v) = visible {
                 v.item(1, 1).record(response.rect, ui.clip_rect());
             }
@@ -273,7 +262,6 @@ fn show_block(ui: &mut Ui, block: &Block, measured: &mut Measurements, index: us
             });
         }
         Block::Paragraph(p, marker) => {
-            ui.set_max_width(prose_width(ui, em));
             if p.kind == Kind::Rule {
                 ui.separator();
             } else if let Some((depth, marker)) = marker {
@@ -420,12 +408,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn prose_wraps_to_reading_width_and_keeps_heading_list_and_quote_alignment() {
+    fn replies_reflow_with_the_panel_and_keep_heading_list_and_quote_alignment() {
         let body = "How light passes through the material depends on its thickness. ".repeat(12);
         let body = body.trim_end().to_owned();
         let source = format!("{body}\n\n## Observations\n\nResults below.\n\n9. First case\n10. Second case\n    - Nested case\n\n> Quoted result.");
+        let plain = format!("In summary, {body}");
+        let plain_reply = plain.clone();
         let mut measured = Measurements::default();
-        let mut f = craft::ui::testing::Fixture::new(move |ui| show(ui, &source, &mut measured, None));
+        let mut f = craft::ui::testing::Fixture::new(move |ui| {
+            show(ui, &source, &mut measured, None);
+            show(ui, &plain_reply, &mut Measurements::default(), None);
+        });
         let lines = |f: &mut craft::ui::testing::Fixture| {
             f.frame_shapes()
                 .into_iter()
@@ -447,10 +440,13 @@ mod tests {
         assert!(wide["Quoted result."].left() > para.left());
 
         f.room(egui::vec2(900.0, 1000.0)).settle();
-        assert_eq!(lines(&mut f)[&body].width(), para.width());
+        let medium = lines(&mut f);
+        for reply in [&body, &plain] {
+            assert!(wide[reply].width() > medium[reply].width() && wide[reply].height() < medium[reply].height());
+        }
         f.room(egui::vec2(320.0, 1000.0)).settle();
         let narrow = lines(&mut f)[&body];
-        assert!(narrow.width() < para.width() && narrow.height() > para.height());
+        assert!(narrow.width() < medium[&body].width() && narrow.height() > medium[&body].height());
     }
 
     #[test]

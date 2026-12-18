@@ -1,7 +1,7 @@
 //! Keep reading text at its own size while the document uses its usual zoom commands.
 use std::sync::Arc;
 
-use egui::{Context, Event, Id, Key, Modifiers, Pos2, RawInput, Rect, Style, Ui};
+use egui::{Context, Event, Id, Key, LayerId, Modifiers, MouseWheelSource, MouseWheelUnit, Pos2, RawInput, Rect, Style, TouchPhase, Ui};
 
 fn step_id() -> Id {
     Id::unique("reading-chat-text-zoom")
@@ -13,11 +13,15 @@ pub(super) fn scale(ui: &Ui) -> f32 {
 }
 
 fn adjust(ctx: &Context, delta: i8) {
-    let step = ctx.data_mut(|data| {
+    let Some(step) = ctx.data_mut(|data| {
         let steps = data.get_temp_mut_or_default::<i8>(step_id());
-        *steps = (*steps + delta).clamp(-3, 10);
-        *steps
-    });
+        let next = steps.saturating_add(delta).clamp(-3, 10);
+        let changed = *steps != next;
+        *steps = next;
+        changed.then_some(next)
+    }) else {
+        return;
+    };
     let percent = (100 + i16::from(step) * 10).to_string();
     let message = crate::i18n::fmt(tl!("Reading assistant text size: {percent}%"), &[("percent", &percent)]);
     craft::ui::runtime::access::announce(ctx, message, craft::ui::runtime::access::Politeness::Polite);
@@ -66,10 +70,11 @@ pub(super) fn scope(ui: &mut Ui, content: impl FnOnce(&mut Ui)) {
 
 #[derive(Default)]
 pub(crate) struct Target {
-    body: Option<Rect>,
-    footer: Option<Rect>,
+    body: Option<(LayerId, Rect)>,
+    footer: Option<(LayerId, Rect)>,
     frame: Option<u64>,
     clicked_inside: bool,
+    wheel_remainder: f32,
 }
 
 fn region(ui: &Ui) -> Option<Rect> {
@@ -91,19 +96,48 @@ impl Target {
     pub(super) fn body(&mut self, ui: &Ui) {
         if let Some(rect) = region(ui) {
             self.remember(ui);
-            self.body = Some(rect);
+            self.body = Some((ui.layer_id(), rect));
         }
     }
 
     pub(super) fn footer(&mut self, ui: &Ui) {
         if let Some(rect) = region(ui) {
             self.remember(ui);
-            self.footer = Some(rect);
+            self.footer = Some((ui.layer_id(), rect));
         }
     }
 
     fn contains(&self, pos: Pos2) -> bool {
-        [self.body, self.footer].into_iter().flatten().any(|rect| rect.contains(pos))
+        [self.body, self.footer].into_iter().flatten().any(|(_, rect)| rect.contains(pos))
+    }
+
+    fn wheel_target(&self, ctx: &Context, pos: Pos2) -> bool {
+        // A model picker can cover the pane. Leave its wheel available for scrolling the list.
+        let layer = ctx.layer_id_at(pos);
+        [self.body, self.footer].into_iter().flatten().any(|(id, rect)| Some(id) == layer && rect.contains(pos))
+    }
+
+    fn wheel(&mut self, ctx: &Context, unit: MouseWheelUnit, dy: f32, source: MouseWheelSource, phase: TouchPhase) {
+        if phase == TouchPhase::Start || self.wheel_remainder * dy < 0.0 {
+            self.wheel_remainder = 0.0;
+        }
+        // Small movements add up to the same text-size step as the keyboard. Lifting the
+        // fingers ends the adjustment even when the OS keeps sending inertial scroll events.
+        if source != MouseWheelSource::Momentum && phase != TouchPhase::Cancel {
+            let notches = match unit {
+                MouseWheelUnit::Line | MouseWheelUnit::Page => dy,
+                MouseWheelUnit::Point => dy / craft::behavior::WheelNotch::DEFAULT.points(0.0),
+            };
+            self.wheel_remainder += notches;
+            let whole = self.wheel_remainder.trunc();
+            self.wheel_remainder -= whole;
+            if whole != 0.0 {
+                adjust(ctx, whole as i8);
+            }
+        }
+        if matches!(phase, TouchPhase::End | TouchPhase::Cancel) {
+            self.wheel_remainder = 0.0;
+        }
     }
 
     fn active(&self, ctx: &Context, pointer: Option<Pos2>) -> bool {
@@ -116,16 +150,38 @@ impl Target {
 
     pub(crate) fn filter(&mut self, ctx: &Context, raw: &mut RawInput) {
         if !raw.focused || !self.visible_last_frame(ctx) {
+            self.wheel_remainder = 0.0;
             return;
         }
         let mut click = None;
-        let mut pointer = None;
+        let mut pointer = ctx.input(|i| i.pointer.hover_pos());
         raw.events.retain(|event| {
             match event {
-                Event::PointerMoved(pos) => pointer = Some(*pos),
+                Event::PointerMoved(pos) => {
+                    pointer = Some(*pos);
+                    if !self.contains(*pos) {
+                        self.wheel_remainder = 0.0;
+                    }
+                }
+                Event::PointerGone => {
+                    pointer = None;
+                    self.wheel_remainder = 0.0;
+                }
                 Event::PointerButton { pos, pressed: true, .. } => {
+                    pointer = Some(*pos);
                     self.clicked_inside = self.contains(*pos);
                     click = Some(self.clicked_inside);
+                }
+                Event::MouseWheel { unit, delta, source, phase, modifiers } => {
+                    if modifiers.matches_exact(Modifiers::ALT)
+                        && delta.is_finite()
+                        && delta.y.abs() >= delta.x.abs()
+                        && pointer.is_some_and(|pos| self.wheel_target(ctx, pos))
+                    {
+                        self.wheel(ctx, *unit, delta.y, *source, *phase);
+                        return false;
+                    }
+                    self.wheel_remainder = 0.0;
                 }
                 Event::Key { key, pressed: true, modifiers, .. } => {
                     let plain = modifiers.matches_exact(Modifiers::COMMAND);

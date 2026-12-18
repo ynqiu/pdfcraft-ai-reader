@@ -14,6 +14,8 @@ With a PDF open, hover over the sun or moon in the title bar and scroll up for w
 2. Choose what to share. **Full document** is checked by default and sends the text the app can extract, labeled by page number. Clear it to ask about the current page, or select a passage on that page to ask about just that text. For a scanned page, run OCR first or clear **Full document** and attach the page image.
 3. Type your question and press **Return** to send. **Shift+Return** starts a new line. After a single-page answer, click its page reference to jump back to the passage.
 
+Drag the sidebar edge to give replies more room. To change the chat text size, hold **Option** and scroll over the conversation or its input box. Scroll up to enlarge the text and down to shrink it.
+
 Select **Concise** beside **Full document** for a short answer with the essential evidence. The assistant remembers this choice across documents and models.
 
 **Automatic search** is on by default under **Model settings → Sources**. Ask a question naturally, such as “Check when this standard was last updated” or “Compare this paper with the notes in my local files.” The selected model decides whether the question needs additional sources. For a web search, Codex CLI uses its own live search. Other models use public search terms to retrieve sources from Exa.

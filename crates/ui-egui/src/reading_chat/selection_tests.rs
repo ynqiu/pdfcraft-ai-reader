@@ -274,6 +274,62 @@ fn selecting_an_answer_does_not_restart_dock_layout() {
     assert_eq!(h.ctx.cumulative_pass_nr() - settled, 12, "keeping the selected answer visible should take one pass per frame");
 }
 
+fn painted_text(h: &Harness<'_, PdfCraftApp>, text: &str) -> Option<egui::Rect> {
+    h.output().shapes.iter().find_map(|shape| match &shape.shape {
+        egui::Shape::Text(run) if run.galley.text() == text => Some(run.galley.rect.translate(run.pos.to_vec2())),
+        _ => None,
+    })
+}
+
+#[test]
+fn option_wheel_resizes_the_hovered_chat_and_leaves_plain_wheel_to_scroll() {
+    use egui::{MouseWheelSource, MouseWheelUnit, TouchPhase, accesskit::Role};
+
+    const LAST: &str = "Last observation.";
+    let mut h = reader();
+    let app = h.state_mut();
+    let (_, id) = app.active_ids().unwrap();
+    let mut turn = sent(0, app.session.get(id).unwrap().edit_generation());
+    turn.result = Some(Ok("**Observation.**\n\n".repeat(60) + LAST));
+    app.reading_chat.conversations.entry((id, Service::Local)).or_default().turns.push(turn);
+    app.set_right(Some(RightPanel::ReadingChat));
+    h.run_steps(12);
+    let pdf_zoom = h.state().views[0].zoom();
+    let before = painted_text(&h, LAST).unwrap();
+    let wheel = |unit, source, dy, modifiers| Event::MouseWheel { unit, source, delta: egui::vec2(0.0, dy), modifiers, phase: TouchPhase::Move };
+
+    h.hover_at(before.center());
+    h.event(wheel(MouseWheelUnit::Line, MouseWheelSource::Wheel, 1.0, Modifiers::ALT));
+    h.run_steps(4);
+    let larger = painted_text(&h, LAST).unwrap();
+    assert!(larger.width() > before.width());
+    let composer = h.get_by_role_and_label(Role::MultilineTextInput, "Question");
+    let footer = composer.rect().center();
+    composer.click();
+    h.run_steps(2);
+    h.hover_at(footer);
+    let point_delta = -craft::behavior::WheelNotch::DEFAULT.points(0.0) / 4.0;
+    for _ in 0..4 {
+        h.event(wheel(MouseWheelUnit::Point, MouseWheelSource::Trackpad, point_delta, Modifiers::ALT));
+        h.step();
+    }
+    h.run_steps(4);
+    assert_eq!(painted_text(&h, LAST).unwrap().width(), before.width(), "fine trackpad motion over the composer shrinks the answer");
+    h.event(wheel(MouseWheelUnit::Point, MouseWheelSource::Momentum, point_delta * 8.0, Modifiers::ALT));
+    h.run_steps(2);
+    assert_eq!(painted_text(&h, LAST).unwrap().width(), before.width(), "zoom stops when the fingers lift");
+    assert_eq!(h.state().views[0].zoom(), pdf_zoom);
+
+    h.hover_at(h.state().views[0].viewport_rect().center());
+    h.event(wheel(MouseWheelUnit::Line, MouseWheelSource::Wheel, 1.0, Modifiers::ALT));
+    h.run_steps(4);
+    assert_eq!(painted_text(&h, LAST).unwrap().width(), before.width(), "a focused composer cannot steal wheel input from the page");
+    h.hover_at(painted_text(&h, LAST).unwrap().center());
+    h.event(wheel(MouseWheelUnit::Point, MouseWheelSource::Trackpad, 1800.0, Modifiers::NONE));
+    h.run_steps(30);
+    assert!(painted_text(&h, LAST).is_none(), "ordinary wheel movement scrolls back through the transcript");
+}
+
 #[test]
 fn zoom_shortcuts_resize_the_answer_or_the_pdf_in_the_active_region() {
     use craft::keymap::{Chord, Key as NativeKey, Mods};
@@ -294,14 +350,7 @@ fn zoom_shortcuts_resize_the_answer_or_the_pdf_in_the_active_region() {
     h.run_steps(12);
 
     let painted = |h: &Harness<'_, PdfCraftApp>, text: &str| {
-        h.output()
-            .shapes
-            .iter()
-            .find_map(|shape| match &shape.shape {
-                egui::Shape::Text(run) if run.galley.text() == text => Some(run.galley.rect.translate(run.pos.to_vec2())),
-                _ => None,
-            })
-            .unwrap_or_else(|| panic!("the reading assistant must draw {text:?} at the current scale"))
+        painted_text(h, text).unwrap_or_else(|| panic!("the reading assistant must draw {text:?} at the current scale"))
     };
     let before = painted(&h, ANSWER);
     let pdf_zoom = h.state().views[0].zoom();

@@ -386,6 +386,46 @@ mod tests {
     use super::*;
 
     #[test]
+    fn zoom_reflows_both_sides_of_an_exchange_within_the_same_panel() {
+        use crate::reading_chat::{tests::sent, text_zoom};
+
+        let question = "How does the observed signal vary across the samples? ".repeat(3);
+        let answer = "The first group shows a steadier signal than the second group across all samples. ".repeat(3);
+        let mut turn = sent(0, 1);
+        turn.question.clone_from(&question);
+        turn.result = Some(Ok(answer.clone()));
+        let mut chat = Conversation { turns: vec![turn], ..Default::default() };
+        let target = Rc::new(RefCell::new(text_zoom::Target::default()));
+        let panel = Rc::clone(&target);
+        let mut f = Fixture::new(move |ui| {
+            panel.borrow_mut().body(ui);
+            text_zoom::scope(ui, |ui| {
+                chat.transcript(ui, 1);
+            });
+        });
+        f.room(egui::vec2(360., 1000.)).idle(4);
+        let lines = |f: &mut Fixture| {
+            let shapes = f.frame_shapes();
+            [&question, &answer].map(|text| {
+                shapes
+                    .iter()
+                    .find_map(|s| match s {
+                        egui::Shape::Text(t) if t.galley.text() == text => Some(t.galley.rows.len()),
+                        _ => None,
+                    })
+                    .expect("the question and answer are visible")
+            })
+        };
+        let before = lines(&mut f);
+        f.frame(vec![egui::Event::PointerMoved(f.shown().center())]);
+        for _ in 0..5 {
+            assert!(target.borrow().take_command(f.ctx(), true));
+        }
+        f.idle(4);
+        assert!(lines(&mut f).into_iter().zip(before).all(|(new, old)| new > old));
+    }
+
+    #[test]
     fn scrolling_restores_offscreen_controls_after_a_resize_and_a_completed_reply() {
         let turns: Vec<_> = (0..18)
             .map(|page| Turn {
