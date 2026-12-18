@@ -189,6 +189,9 @@ impl ReadingChat {
     }
 
     fn connection_header(&mut self, ui: &mut egui::Ui) {
+        use craft::ui::{runtime::env::Env, style::rgba_color};
+        let colors = Env::of(ui).tokens.color;
+        let ink = rgba_color(colors.text.normal);
         if self.service == Service::Local && !ui.is_sizing_pass() {
             self.models.update(ui.ctx());
         }
@@ -209,7 +212,7 @@ impl ReadingChat {
         let action = if self.settings_open { tl!("Done") } else { tl!("Model settings") };
         let row = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
         ui.allocate_ui_with_layout(row, egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let button = egui::Button::new(action).frame_when_inactive(false);
+            let button = egui::Button::new(egui::RichText::new(action).color(rgba_color(colors.accent.text))).frame_when_inactive(false);
             if ui.add(button).clicked() {
                 self.settings_open = !self.settings_open;
                 if !self.settings_open {
@@ -219,13 +222,13 @@ impl ReadingChat {
             let size = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
             ui.allocate_ui_with_layout(size, egui::Layout::left_to_right(egui::Align::Center), |ui| {
                 if self.settings_open {
-                    ui.heading(tl!("Model settings"));
+                    ui.heading(egui::RichText::new(tl!("Model settings")).color(ink));
                 } else if model.is_empty() {
-                    ui.add(egui::Label::new(tl!("No model selected")).truncate());
+                    ui.add(egui::Label::new(egui::RichText::new(tl!("No model selected")).color(rgba_color(colors.text.muted))).truncate());
                 } else {
                     // Keep the name on the same leading edge as the fields when settings open.
                     ui.spacing_mut().button_padding.x = 0.0;
-                    let name = egui::Button::new(model).frame(false).truncate();
+                    let name = egui::Button::new(egui::RichText::new(model).color(ink)).frame(false).truncate();
                     if ui.add(name).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                         self.settings_open = true;
                     }

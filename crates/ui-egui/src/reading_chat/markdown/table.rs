@@ -1,7 +1,7 @@
 //! Measured cells retain the original grid's row heights, column widths and widget IDs.
-use super::HistoryViewport;
+use super::{Env, HistoryViewport, rgba_color};
 use craft_flow::{FBlock, FTable};
-use egui::{Rect, Ui};
+use egui::{Rect, Stroke, Ui};
 
 #[derive(Default)]
 pub(super) struct Measurements {
@@ -11,16 +11,27 @@ pub(super) struct Measurements {
 
 pub(super) fn show(ui: &mut Ui, table: &FTable, measured: &mut Measurements, visible: Option<HistoryViewport<'_>>, em: f32) {
     let cols = table.rows.first().map_or(1, |r| r.len().max(1));
-    let col_width = (ui.available_width() / cols as f32 - ui.spacing().item_spacing.x).max(4.0 * em);
+    let spacing = egui::vec2(em * 0.9, em * 0.66);
+    let col_width = ((ui.available_width() - spacing.x * (cols - 1) as f32) / cols as f32).floor().max(4.0 * em);
+    let env = Env::of(ui);
+    let tokens = &env.tokens;
+    let divider = Stroke::new(tokens.stroke.thin, rgba_color(tokens.color.line.divider));
     if col_width != measured.col_width {
         measured.col_width = col_width;
         measured.cells.clear();
     }
     egui::ScrollArea::horizontal().id_salt("answer-table-scroll").auto_shrink([false, true]).show(ui, |ui| {
-        egui::Grid::new(ui.scope_id().with("answer-table")).striped(true).min_col_width(col_width).max_col_width(col_width).show(ui, |ui| {
+        let grid = egui::Grid::new(ui.scope_id().with("answer-table")).striped(false).spacing(spacing);
+        grid.min_col_width(col_width).max_col_width(col_width).show(ui, |ui| {
             let viewport = visible.filter(|_| !ui.is_sizing_pass());
             let mut next_cell = 0;
-            for row in &table.rows {
+            for (row_index, row) in table.rows.iter().enumerate() {
+                if row_index > 0 {
+                    let y = ui.cursor().top() - spacing.y * 0.5;
+                    if ui.clip_rect().y_range().contains(y) {
+                        ui.painter().hline(ui.min_rect().x_range(), y, divider);
+                    }
+                }
                 for cell in row {
                     let index = next_cell;
                     let viewport = viewport.map(|v| v.item(2, index));

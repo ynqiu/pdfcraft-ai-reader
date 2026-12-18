@@ -60,7 +60,7 @@ impl PlainAnswer {
 /// taking a second full line of leading; single newlines still preserve lists and line breaks.
 fn answer_layout(answer: &str, ink: egui::Color32, em: f32) -> LayoutJob {
     let body = TextFormat { font_id: egui::FontId::proportional(em), color: ink, line_height: Some(super::body_leading(em)), ..Default::default() };
-    let paragraph_gap = TextFormat { line_height: Some(em * 0.65), ..body.clone() };
+    let paragraph_gap = TextFormat { line_height: Some(em * super::PARAGRAPH_GAP_EM), ..body.clone() };
     let mut job = LayoutJob::default();
     for line in answer.split_inclusive('\n') {
         let format = if line.trim_end_matches(['\r', '\n']).is_empty() { &paragraph_gap } else { &body };

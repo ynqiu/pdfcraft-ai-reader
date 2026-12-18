@@ -65,13 +65,15 @@ impl Composer<'_> {
         if search.is_some() && !chat.images.is_empty() {
             ui.weak(tl!("Remove the screenshots to search Crossref by keyword."));
         }
-        ui.add_space(2.0);
-        let edge = rgba_color(colors.line.control_edge);
+        let tokens = &env.tokens;
+        ui.add_space(tokens.space.gap.tight);
+        let pad = tokens.space.pad;
+        let radius = tokens.shape.radius.window + tokens.shape.radius.sm;
         let mut card = Frame::new()
             .fill(rgba_color(colors.surface.sunken))
-            .stroke((1.0, edge))
-            .corner_radius(13)
-            .inner_margin(Margin::symmetric(7, 6))
+            .stroke((tokens.stroke.thin, rgba_color(colors.line.control_edge)))
+            .corner_radius(radius)
+            .inner_margin(Margin::symmetric(pad.regular.round() as i8, pad.control.round() as i8))
             .begin(ui);
         let editor = &mut card.content_ui;
         editor.set_width(editor.available_width());
@@ -113,6 +115,7 @@ impl Composer<'_> {
             editor.weak(tl!("Preparing screenshot…"));
         }
         let edit = question_field(editor, &mut chat.draft, self.doc, self.service, self.epoch, focus, completed.is_some());
+        editor.add_space(tokens.space.gap.tight);
         let submit = editor
             .horizontal_wrapped(|ui| {
                 let search = slash::search_query(&chat.draft);
@@ -139,7 +142,7 @@ impl Composer<'_> {
                             .on_hover_text(tl!("Lead with the answer and include only essential supporting detail."));
                     });
                     // Reserve a readable model label beside Send, including at larger chat text sizes.
-                    let action_width = SEND_SIZE + super::model_picker::minimum_trigger_width(ui) + ui.spacing().item_spacing.x;
+                    let action_width = tokens.size.control.md + super::model_picker::minimum_trigger_width(ui) + ui.spacing().item_spacing.x;
                     if ui.available_size_before_wrap().x < action_width {
                         ui.end_row();
                     }
@@ -212,15 +215,24 @@ impl Composer<'_> {
     }
 }
 
-const SEND_SIZE: f32 = 30.0;
-
 /// Keep the send control square even when the platform gives text buttons a larger intrinsic width.
 fn send_button(ui: &mut Ui, ready: bool, queueing: bool) -> bool {
     let env = Env::of(ui);
-    let colors = &env.tokens.color;
+    let tokens = &env.tokens;
+    let colors = &tokens.color;
     let fill = rgba_color(if ready { colors.accent.strong } else { colors.state.disabled_fill });
-    let button = Button::new(()).min_size(vec2(SEND_SIZE, SEND_SIZE)).fill(fill).stroke(Stroke::NONE).corner_radius(15);
+    let size = tokens.size.control.md;
+    let radius = tokens.shape.radius.surface;
+    let button = Button::new(()).min_size(vec2(size, size)).fill(fill).stroke(Stroke::NONE).corner_radius(radius);
     let response = ui.add_enabled(ready, button).accessible_name(if queueing { tl!("Queue message") } else { tl!("Send") });
+    if response.has_focus() {
+        ui.painter().rect_stroke(
+            response.rect.expand(tokens.stroke.focus),
+            radius,
+            (tokens.stroke.focus, rgba_color(colors.line.focus)),
+            egui::StrokeKind::Inside,
+        );
+    }
     let center = response.rect.center();
     let color = rgba_color(if ready { colors.text.on_strong } else { colors.text.disabled });
     let stroke = Stroke::new(1.8, color);

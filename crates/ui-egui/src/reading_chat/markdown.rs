@@ -182,74 +182,82 @@ fn group_blocks(blocks: Vec<FBlock>) -> Vec<Block> {
 }
 
 pub(super) fn show(ui: &mut Ui, source: &str, measured: &mut Measurements, visible: Option<HistoryViewport<'_>>) {
-    let em = Env::of(ui).tokens.typography.body_large.size;
+    let env = Env::of(ui);
+    let tokens = &env.tokens;
+    let em = tokens.typography.body_large.size;
     let answer = ui.memory_mut(|memory| Arc::clone(memory.caches.cache::<FrameCache<Arc<Answer>, Parse>>().get(source)));
-    match answer.as_ref() {
-        Answer::Plain(plain) => {
-            let response = plain.show(ui, source, em);
-            if let Some(v) = visible {
-                v.item(1, 1).record(response.rect, ui.clip_rect());
-            }
-        }
-        Answer::Markdown { blocks, fingerprint } => {
-            if measured.fingerprint != Some(*fingerprint) {
-                measured.sizes.clear();
-                measured.tables.clear();
-                measured.fingerprint = Some(*fingerprint);
-            }
-            ui.scope(|ui| {
-                let widget_gap = ui.spacing().item_spacing.y;
-                ui.spacing_mut().item_spacing.y = 0.0;
-                for (index, block) in blocks.iter().enumerate() {
-                    if index > 0 {
-                        ui.add_space(block_gap(&blocks[index - 1], block) * em);
-                    }
-                    let visible = visible.map(|v| v.item(1, index + 1));
-                    if let Some(size) = measured.sizes.get(index)
-                        && let Some(visible) = visible
-                    {
-                        let top = ui.next_widget_position().y;
-                        if !visible.keeps_row(top, size.y) {
-                            ui.allocate_space(*size);
-                            continue;
-                        }
-                    }
-                    let rect = ui
-                        .push_id(index, |ui| {
-                            ui.spacing_mut().item_spacing.y = widget_gap;
-                            show_block(ui, block, measured, index, visible, em);
-                        })
-                        .response
-                        .rect;
-                    if let Some(v) = visible
-                        && !matches!(block, Block::Table(_))
-                    {
-                        v.record(rect, ui.clip_rect());
-                    }
-                    let size = rect.size();
-                    if let Some(old) = measured.sizes.get_mut(index) {
-                        *old = size;
-                    } else {
-                        measured.sizes.push(size);
-                    }
+    ui.scope(|ui| {
+        // Readable ink also reaches the native labels used by code, links and equations.
+        let visuals = ui.visuals_mut();
+        visuals.override_text_color = Some(rgba_color(tokens.color.text.normal));
+        visuals.hyperlink_color = rgba_color(tokens.color.accent.text);
+        let (blocks, fingerprint) = match answer.as_ref() {
+            Answer::Plain(plain) => {
+                let response = plain.show(ui, source, em);
+                if let Some(v) = visible {
+                    v.item(1, 1).record(response.rect, ui.clip_rect());
                 }
-            });
+                return;
+            }
+            Answer::Markdown { blocks, fingerprint } => (blocks, *fingerprint),
+        };
+        if measured.fingerprint != Some(fingerprint) {
+            measured.sizes.clear();
+            measured.tables.clear();
+            measured.fingerprint = Some(fingerprint);
         }
-    }
+        let widget_gap = ui.spacing().item_spacing.y;
+        ui.spacing_mut().item_spacing.y = 0.0;
+        for (index, block) in blocks.iter().enumerate() {
+            if index > 0 {
+                ui.add_space(block_gap(&blocks[index - 1], block) * em);
+            }
+            let visible = visible.map(|v| v.item(1, index + 1));
+            if let Some(size) = measured.sizes.get(index)
+                && let Some(visible) = visible
+            {
+                let top = ui.next_widget_position().y;
+                if !visible.keeps_row(top, size.y) {
+                    ui.allocate_space(*size);
+                    continue;
+                }
+            }
+            let rect = ui
+                .push_id(index, |ui| {
+                    ui.spacing_mut().item_spacing.y = widget_gap;
+                    show_block(ui, block, measured, index, visible, em);
+                })
+                .response
+                .rect;
+            if let Some(v) = visible
+                && !matches!(block, Block::Table(_))
+            {
+                v.record(rect, ui.clip_rect());
+            }
+            let size = rect.size();
+            if let Some(old) = measured.sizes.get_mut(index) {
+                *old = size;
+            } else {
+                measured.sizes.push(size);
+            }
+        }
+    });
 }
+
+const PARAGRAPH_GAP_EM: f32 = 0.85;
 
 fn block_gap(previous: &Block, next: &Block) -> f32 {
     let heading = |b: &Block| matches!(b, Block::Paragraph(p, _) if matches!(p.kind, Kind::Title | Kind::Heading(_)));
     if heading(previous) {
-        0.3
+        0.38
     } else if heading(next) {
-        1.0
+        1.15
     } else if matches!((previous, next), (Block::Paragraph(_, Some(_)), Block::Paragraph(_, Some(_)))) {
-        0.2
+        0.28
     } else if matches!((previous, next), (Block::Paragraph(a, _), Block::Paragraph(b, _)) if a.kind == Kind::Quote && b.kind == Kind::Quote) {
         0.0
     } else {
-        0.65
+        PARAGRAPH_GAP_EM
     }
 }
 
@@ -292,7 +300,7 @@ fn show_block(ui: &mut Ui, block: &Block, measured: &mut Measurements, index: us
 }
 
 fn body_leading(em: f32) -> f32 {
-    em * 1.55
+    em * 1.6
 }
 
 fn list_marker(numbers: &mut Vec<Option<u32>>, list: Option<ListInfo>) -> Option<(usize, String)> {
@@ -331,8 +339,8 @@ fn inlines(ui: &mut Ui, paragraph: &Para, header: bool, em: f32) {
     }
     let size = em
         * match heading {
-            Some(1) => 1.45,
-            Some(2) => 1.25,
+            Some(1) => 1.36,
+            Some(2) => 1.2,
             Some(_) => 1.12,
             None => 1.0,
         };
@@ -377,13 +385,7 @@ fn inlines(ui: &mut Ui, paragraph: &Para, header: bool, em: f32) {
 
 fn run_style(ui: &Ui, fmt: &Fmt, size: f32, leading: f32, strong: bool) -> (TextFormat, Option<String>) {
     let url = fmt.link.as_deref().and_then(|s| pdfcraft_engine::links::document_url(s).ok());
-    let ink = if url.is_some() {
-        ui.visuals().hyperlink_color
-    } else if strong {
-        ui.visuals().strong_text_color()
-    } else {
-        ui.visuals().text_color()
-    };
+    let ink = if url.is_some() { ui.visuals().hyperlink_color } else { ui.visuals().text_color() };
     let font = if fmt.code {
         FontId::monospace(size)
     } else if fmt.bold || strong {

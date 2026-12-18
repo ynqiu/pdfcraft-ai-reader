@@ -2,6 +2,8 @@
 use craft::behavior::IconId;
 use craft::ui::buttons::IconButton;
 use craft::ui::contract::{Props as _, Show as _};
+use craft::ui::runtime::env::Env;
+use craft::ui::style::rgba_color;
 use egui::{Align, Frame, Label, Layout, Margin, RichText, Ui};
 use std::cell::Cell;
 
@@ -189,7 +191,8 @@ impl Conversation {
             .auto_shrink([false, false])
             .stick_to_bottom(true)
             .show(ui, |ui| {
-                Frame::new().inner_margin(Margin::symmetric(12, 10)).show(ui, |ui| {
+                let tokens = &Env::of(ui).tokens;
+                Frame::new().inner_margin(tokens.space.pad.regular).show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     let layout = TranscriptLayout {
                         width: ui.available_width(),
@@ -197,7 +200,7 @@ impl Conversation {
                         pixels_per_point: ui.pixels_per_point(),
                         fonts: ui.fonts_mut(|fonts| fonts.cache_revision_and_mark_used()),
                         style: ui.style().clone(),
-                        tokens: craft::ui::runtime::env::Env::of(ui).tokens.clone(),
+                        tokens: tokens.clone(),
                         language: crate::i18n::current(),
                         generation,
                     };
@@ -213,7 +216,7 @@ impl Conversation {
                     let keyboard_access = ui.input(|i| i.key_pressed(egui::Key::Tab));
                     for (i, turn) in self.chronological().into_iter().enumerate() {
                         if i > 0 {
-                            ui.add_space(12.0);
+                            ui.add_space(tokens.space.gap.section + tokens.space.gap.stack);
                         }
                         let mut measured = turn.measured_row.borrow_mut();
                         let has_focus = focused.is_some() && focused == measured.as_ref().and_then(|r| r.focus);
@@ -293,14 +296,29 @@ fn exchange(
     progress: super::RequestStep,
 ) -> Option<Source> {
     // The question is shorter and set in from the reply column. The answer uses the full measure.
-    let max_width = ui.available_width() * 0.89;
-    let scale = super::text_zoom::scale(ui);
+    let tokens = &Env::of(ui).tokens;
+    let max_width = ui.available_width() * 0.86;
+    let inset = Margin::from(egui::vec2(tokens.space.pad.segment, tokens.space.pad.control));
     let rtl = ui.style().right_to_left;
     let trailing = if rtl { Align::Min } else { Align::Max };
     let leading = if rtl { Align::Max } else { Align::Min };
+    let radius = tokens.shape.radius;
+    let mut corners = egui::CornerRadius::from(radius.window + radius.control);
+    // The compact lower corner marks the sender's edge, including in a mirrored pane.
+    if rtl {
+        corners.sw = radius.control.round() as u8;
+    } else {
+        corners.se = radius.control.round() as u8;
+    }
+    let colors = &tokens.color;
+    let fill = rgba_color(colors.surface.panel).lerp_to_gamma(rgba_color(colors.accent.solid), 0.12);
     let question = ui.with_layout(Layout::top_down(trailing), |ui| {
-        Frame::new().fill(ui.visuals().widgets.inactive.bg_fill).corner_radius(10).inner_margin(Margin::symmetric(9, 6)).show(ui, |ui| {
-            ui.set_max_width((max_width - 18.0).max(1.0));
+        Frame::new().fill(fill).corner_radius(corners).inner_margin(inset).show(ui, |ui| {
+            // A selection inside the tinted bubble uses the solid accent and its paired ink.
+            let selection = &mut ui.visuals_mut().selection;
+            selection.bg_fill = rgba_color(colors.accent.strong);
+            selection.stroke.color = rgba_color(colors.text.on_strong);
+            ui.set_max_width((max_width - inset.sum().x).max(1.0));
             if !turn.previews.is_empty() {
                 ui.horizontal_wrapped(|ui| {
                     for texture in &turn.previews {
@@ -308,17 +326,18 @@ fn exchange(
                     }
                 });
             }
+            let body = tokens.typography.body_large;
             let question = RichText::new(&turn.question)
-                .font(egui::FontId::proportional(14.0 * scale))
-                .line_height(Some(20.0 * scale))
-                .color(ui.visuals().text_color());
+                .font(egui::FontId::new(body.size, egui::FontFamily::Name(craft::ui::fonts::SEMIBOLD.into())))
+                .line_height(Some(body.line_height))
+                .color(rgba_color(colors.text.normal));
             selectable_label(ui, Label::new(question).wrap().halign(leading));
         });
     });
     if let Some(view) = visible {
         view.item(1, 0).record(question.response.rect, ui.clip_rect());
     }
-    ui.add_space(3.0);
+    ui.add_space(tokens.space.gap.section);
     let search = super::slash::search_query(&turn.question).is_some();
     match &turn.result {
         None => {
@@ -333,7 +352,7 @@ fn exchange(
                     super::RequestStep::Reading => tl!("Reading the page…"),
                 }
             };
-            ui.label(RichText::new(status).color(ui.visuals().weak_text_color()));
+            ui.label(RichText::new(status).color(rgba_color(colors.text.muted)));
         }
         Some(Ok(answer)) => {
             super::markdown::show(ui, answer, blocks, visible);
@@ -346,23 +365,20 @@ fn exchange(
         }
     }
     let mut jump = None;
+    ui.add_space(tokens.space.gap.tight);
     let footer = ui.horizontal_wrapped(|ui| {
         let reference = turn.source.label();
-        let reference_font = egui::FontId::proportional(12.0 * scale);
+        let caption = |text| RichText::new(text).size(tokens.typography.caption.size).color(rgba_color(tokens.color.text.muted));
         if search {
-            ui.weak("Crossref");
+            ui.label(caption("Crossref".to_owned()));
         } else if turn.source.generation == generation && turn.source.document {
-            ui.weak(reference);
+            ui.label(caption(reference));
         } else if turn.source.generation == generation {
-            if ui.link(RichText::new(reference).font(reference_font)).clicked() {
+            if ui.link(RichText::new(reference).size(tokens.typography.caption.size)).clicked() {
                 jump = Some(turn.source.clone());
             }
         } else {
-            ui.label(
-                RichText::new(format!("{reference} · {}", tl!("Earlier document revision")))
-                    .font(reference_font)
-                    .color(ui.visuals().weak_text_color()),
-            );
+            ui.label(caption(format!("{reference} · {}", tl!("Earlier document revision"))));
         }
         if let Some(Ok(answer)) = &turn.result
             && IconButton::new(IconId::new("copy")).label(tl!("Copy answer")).show(ui).clicked()
@@ -384,6 +400,41 @@ mod tests {
     use craft::ui::testing::Fixture;
 
     use super::*;
+
+    #[test]
+    fn a_short_question_hugs_its_text_and_has_legible_ink_in_both_themes() {
+        use craft::theme::{Contrast, Mode, contrast_ratio};
+
+        let mut turn = super::super::tests::sent(0, 1);
+        turn.question = "Why?".into();
+        let mut chat = Conversation { turns: vec![turn], ..Default::default() };
+        let mut f = Fixture::new(move |ui| {
+            chat.transcript(ui, 1);
+        });
+        for mode in [Mode::Light, Mode::Dark] {
+            f.room(egui::vec2(450.0, 260.0)).theme(mode, Contrast::Standard).settle();
+            let shapes = f.frame_shapes();
+            let question = shapes
+                .iter()
+                .find_map(|s| match s {
+                    egui::Shape::Text(t) if t.galley.text() == "Why?" => Some(t),
+                    _ => None,
+                })
+                .expect("question");
+            let text = question.galley.rect.translate(question.pos.to_vec2());
+            let bubble = shapes
+                .iter()
+                .filter_map(|s| match s {
+                    egui::Shape::Rect(r) if r.fill.a() != 0 && r.rect.contains_rect(text) => Some(r),
+                    _ => None,
+                })
+                .min_by(|a, b| a.rect.area().total_cmp(&b.rect.area()))
+                .expect("question background");
+            assert!(bubble.rect.left() > f.shown().center().x && bubble.rect.width() > text.width());
+            let ink = question.galley.job.sections[0].format.color;
+            assert!(contrast_ratio(ink.into(), bubble.fill.into()) >= 4.5);
+        }
+    }
 
     #[test]
     fn zoom_reflows_both_sides_of_an_exchange_within_the_same_panel() {
