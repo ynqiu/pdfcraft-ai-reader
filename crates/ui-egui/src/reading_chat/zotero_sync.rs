@@ -217,6 +217,25 @@ mod tests {
     }
 
     #[test]
+    fn long_unicode_question_survives_reopening_and_note_sync() {
+        let temp = tempfile::tempdir().unwrap();
+        let local_dir = temp.path().join("local");
+        let imported = Archive::in_directory(temp.path().join("imported"));
+        let notebook = Library::default();
+        let question = format!("{}\n最后一问？", "请解释 α 和 β 🧪 的差别。A < B & C\n".repeat(500));
+        let original = ArchivedTurn { question, ..turn('a') };
+        Archive::in_directory(local_dir.clone()).put(&original).unwrap();
+
+        let reopened = Archive::in_directory(local_dir);
+        assert_eq!(reopened.load().unwrap(), std::slice::from_ref(&original));
+        assert!(reconcile(&notebook, &reopened, true).unwrap().warning.is_none());
+        let pulled = reconcile(&notebook, &imported, false).unwrap();
+        assert!(pulled.imported);
+        assert!(pulled.warning.is_none());
+        assert_eq!(imported.load().unwrap(), [original]);
+    }
+
+    #[test]
     fn preserving_a_note_manually_changed_in_zotero_does_not_duplicate_it() {
         let temp = tempfile::tempdir().unwrap();
         let archive = Archive::in_directory(temp.path().join("archive"));

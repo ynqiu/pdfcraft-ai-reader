@@ -14,6 +14,7 @@ const ENDPOINT: &str = "https://mcp.exa.ai/mcp";
 const PROTOCOL: &str = "2025-06-18";
 const MAX_RESULTS: usize = 5;
 const MAX_BYTES: u64 = 512 * 1024;
+pub(super) const MAX_QUERY_CHARS: usize = 2_000;
 
 #[derive(Serialize)]
 struct Source {
@@ -27,7 +28,7 @@ pub(super) fn search(query: &str) -> Result<String, String> {
     if query.is_empty() {
         return Err(tl!("Enter keywords for the web search.").to_owned());
     }
-    if query.chars().nth(super::MAX_QUESTION_CHARS).is_some() {
+    if query.chars().nth(MAX_QUERY_CHARS).is_some() {
         return Err(tl!("The web search query is too long. Use a shorter question.").to_owned());
     }
     let client: ureq::Agent = ureq::Agent::config_builder()

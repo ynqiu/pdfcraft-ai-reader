@@ -54,12 +54,16 @@ impl ArchivedTurn {
             || !is_hex(&self.revision, 64)
             || self.question.trim().is_empty()
             || self.answer.trim().is_empty()
-            || self.question.chars().count() > super::MAX_QUESTION_CHARS
             || self.answer.len() > 2 * 1024 * 1024
             || self.label.len() > 8192
             || self.passage_start.is_some_and(|p| !p.iter().all(|n| n.is_finite()))
         {
             return Err(io::Error::new(io::ErrorKind::InvalidData, "Invalid reading conversation record"));
+        }
+        // The storage budget applies to the complete serialized exchange. Check its
+        // minimum size before allocating another copy of a potentially large prompt.
+        if self.question.len().saturating_add(self.answer.len()) as u64 > MAX_RECORD {
+            return Err(io::Error::new(io::ErrorKind::InvalidData, "Conversation record is too large"));
         }
         Ok(())
     }

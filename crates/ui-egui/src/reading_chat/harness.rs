@@ -350,7 +350,11 @@ impl Request {
             return self.run(messages, images, false, IDLE_TIMEOUT, MAX_TURN_TIME);
         };
         let terms = terms.trim();
-        if self.kind != Kind::Codex || terms.is_empty() || terms.contains(['\r', '\n']) || terms.chars().count() > super::MAX_QUESTION_CHARS {
+        if self.kind != Kind::Codex
+            || terms.is_empty()
+            || terms.contains(['\r', '\n'])
+            || terms.chars().nth(super::web_search::MAX_QUERY_CHARS).is_some()
+        {
             return Err(tl!("Enter keywords for the web search.").to_owned());
         }
         let mut conversation = messages.to_vec();

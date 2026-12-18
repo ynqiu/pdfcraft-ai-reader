@@ -57,7 +57,6 @@ use ollama::Message;
 use request_queue::{QueuedQuestion, submit};
 
 const MAX_PAGE_CHARS: usize = 16_000;
-const MAX_QUESTION_CHARS: usize = 2_000;
 const HISTORY_TURNS: usize = 4;
 const MAX_PASTED_IMAGES: usize = 4;
 
@@ -934,7 +933,6 @@ fn question_field(
         .placeholder(tl!("Ask a question, or type / for commands…"))
         .lines(2)
         .max_lines(3)
-        .limit(MAX_QUESTION_CHARS)
         .submits()
         .submit_key(submit_key);
     if caret_at_end {
@@ -1072,7 +1070,7 @@ mod tests {
     }
 
     #[test]
-    fn plain_return_sends_once_and_shift_return_breaks_the_line() {
+    fn plain_return_sends_a_long_pasted_question_once_and_shift_return_breaks_the_line() {
         use craft::ui::testing::Fixture;
         use std::cell::{Cell, RefCell};
         use std::rc::Rc;
@@ -1088,14 +1086,16 @@ mod tests {
         fixture.settle();
         fixture.type_text("Why?");
         fixture.key(egui::Key::Enter, egui::Modifiers::SHIFT);
-        fixture.frame_through(vec![egui::Event::Paste("Explain".into())]);
+        let passage = "请比较两组实验结果。\n".repeat(512) + "最后一个问题？";
+        let expected = format!("Why?\n{passage}");
+        fixture.frame_through(vec![egui::Event::Paste(passage)]);
         fixture.idle(2);
-        assert_eq!(draft.borrow().as_str(), "Why?\nExplain");
+        assert_eq!(*draft.borrow(), expected);
         assert_eq!(submits.get(), 0);
         fixture.key(egui::Key::Enter, egui::Modifiers::NONE);
         fixture.idle(2);
         assert_eq!(submits.get(), 1);
-        assert_eq!(draft.borrow().as_str(), "Why?\nExplain");
+        assert_eq!(*draft.borrow(), expected);
     }
 
     #[test]
