@@ -357,6 +357,51 @@ impl Typesetter<'_> {
         cells
     }
 
+    /// Extend the straight stems between the curls as more branches are added.
+    /// The width and stroke follow the text size; only the height follows the rows.
+    fn brace_cases(body: MathBox, size: f32, right: bool) -> MathBox {
+        let ink = body.ink_bounds();
+        if !ink.is_finite() || ink.height() <= 0. {
+            return body;
+        }
+        let weight = size * 0.068;
+        let width = size * 0.43;
+        let bearing = size * 0.16;
+        let top = ink.top() - weight;
+        let bottom = ink.bottom() + weight;
+        let mid = (top + bottom) * 0.5;
+        let curl = (size * 0.56).min((bottom - top) / 4.);
+        let point = |x, y| pos2(bearing + width * if right { 1. - x } else { x }, y);
+        let mut points = Vec::new();
+        for (from, c1, c2, to) in [
+            ((1., top), (0.52, top), (0.5, top + curl * 0.5), (0.5, top + curl)),
+            ((0.5, mid - curl), (0.5, mid - curl * 0.5), (0.48, mid), (0., mid)),
+            ((0., mid), (0.48, mid), (0.5, mid + curl * 0.5), (0.5, mid + curl)),
+            ((0.5, bottom - curl), (0.5, bottom - curl * 0.5), (0.52, bottom), (1., bottom)),
+        ] {
+            let curve = egui::epaint::CubicBezierShape::from_points_stroke(
+                [from, c1, c2, to].map(|(x, y)| point(x, y)),
+                false,
+                Color32::TRANSPARENT,
+                egui::Stroke::NONE,
+            );
+            points.extend(curve.flatten(Some(size * 0.009)).into_iter().map(|pos| pos.to_vec2()));
+        }
+        points.dedup();
+        let brace = MathBox {
+            width: width + bearing * 2.,
+            above: (-top + weight / 2.).max(0.),
+            below: (bottom + weight / 2.).max(0.),
+            paint: vec![(Vec2::ZERO, Mark::Path { points, weight })],
+        };
+        // Italic glyphs and fraction rules can protrude beyond their advance.
+        let brace_ink = brace.ink_bounds();
+        let (mut out, trailing, clearance) =
+            if right { (body, brace, ink.right() + bearing - brace_ink.left()) } else { (brace, body, brace_ink.right() + bearing - ink.left()) };
+        out.place(trailing, out.width.max(clearance), 0.);
+        out
+    }
+
     /// Place the accent relative to the actual ink so a small x and a tall fraction both clear it.
     fn accent(&self, chr: char, mut base: MathBox, size: f32) -> MathBox {
         let ink_top = base.ink_bounds().top();
@@ -469,6 +514,19 @@ impl Typesetter<'_> {
                 out
             }
             MNode::Delim { beg, end, sep, grow, elems, .. } => {
+                if *grow
+                    && sep.is_none()
+                    && matches!((beg, end), (Some('{'), None) | (None, Some('}')))
+                    && let [arg] = elems.as_slice()
+                    && let [grid] = arg.as_slice()
+                    && match grid {
+                        MNode::EqArr { rows } => rows.len() > 1,
+                        MNode::Matrix { rows, .. } => rows.len() > 1,
+                        _ => false,
+                    }
+                {
+                    return Self::brace_cases(self.node(grid, size), size, end.is_some());
+                }
                 let parts: Vec<_> = elems.iter().map(|arg| self.sequence(arg, size)).collect();
                 let above = parts.iter().map(|part| part.above).fold(0., f32::max);
                 let below = parts.iter().map(|part| part.below).fold(0., f32::max);
@@ -789,6 +847,34 @@ mod tests {
             let equals: Vec<_> =
                 aligned.paint.iter().filter_map(|(at, mark)| matches!(mark, Mark::Text(g) if g.text() == "=").then_some(*at)).collect();
             assert!(matches!(equals.as_slice(), [first, second] if (first.x - second.x).abs() < 1. && first.y < second.y));
+        });
+        output.textures_delta.clear();
+    }
+
+    #[test]
+    fn piecewise_braces_follow_branch_ink_without_growing_heavier_or_wider() {
+        let ctx = craft::ui::testing::Frames::new().ctx;
+        let mut output = ctx.run_ui(Default::default(), |ui| {
+            let ts = Typesetter::new(ui, true);
+            let measure = |source, size, right| {
+                let mut body = ts.sequence(&parse(source), size);
+                let path = body.paint.iter().position(|(_, m)| matches!(m, Mark::Path { .. })).expect("piecewise brace");
+                let (offset, Mark::Path { points, weight }) = body.paint.remove(path) else { unreachable!() };
+                let brace = Rect::from_points(&points.iter().map(|p| (offset + *p).to_pos2()).collect::<Vec<_>>()).expand(weight / 2.);
+                let ink = body.ink_bounds();
+                assert!(brace.top() <= ink.top() && brace.bottom() >= ink.bottom());
+                assert!(brace.height() - ink.height() < size * 0.4);
+                assert!(if right { ink.right() < brace.left() } else { brace.right() < ink.left() }, "{source}: branch {ink:?}, brace {brace:?}");
+                (brace.size(), weight)
+            };
+            let short = r"\begin{cases}0,&\text{否}\\1,&\text{是}\end{cases}";
+            let tall = r"\begin{cases}-1,&\text{语法错误}\\0,&\text{验证失败}\\\sum_i w_i\frac{a_i-b_i}{a_i},&\text{通过验证}\end{cases}";
+            let (small, light) = measure(short, 18., false);
+            let (big, heavy) = measure(tall, 18., false);
+            assert!(big.y > small.y && (big.x - small.x).abs() < 1. && (light - heavy).abs() < 0.1);
+            let (zoomed, stroke) = measure(short, 30., false);
+            assert!(zoomed.x > small.x && stroke > light);
+            measure(r"\begin{rcases}a&x\\b&y\end{rcases}", 18., true);
         });
         output.textures_delta.clear();
     }
