@@ -66,9 +66,9 @@ fn craft_i18n() -> String {
     for (code, shared, app) in entries {
         // `{:?}` escapes the path (Windows backslashes) as a Rust string literal.
         let shared = shared.map_or_else(|| "\"\"".to_string(), |p| format!("include_str!({p:?})"));
-        let catalog = if code == "zh-hans" {
+        let catalog = if matches!(code.as_str(), "zh-hans" | "zh-hant") {
             // Resolve the app catalog in the crate being built, even when a checkout reuses another's target directory.
-            let reading = r#"include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/locales/reading.zh-hans.tsv"))"#;
+            let reading = format!(r#"include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/locales/reading.{code}.tsv"))"#);
             format!("concat!(include_str!({app:?}), \"\\n\", {reading})")
         } else {
             format!("include_str!({app:?})")

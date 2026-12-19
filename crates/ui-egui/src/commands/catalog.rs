@@ -2,7 +2,7 @@
 //! menu-only id, and one [`CommandState`] row per command, so the menus, the palette and the shortcuts read one
 //! enabled, checked and hint rule.
 
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 use craft::keymap::{Key, Mods};
 use craft::menu::Chord;
@@ -12,6 +12,7 @@ use craft::ui::runtime::commands::{
 };
 use pdfcraft_engine::commands::{self as engine, CommandSpec};
 
+use crate::i18n::{self, Lang};
 use crate::menus::{self, CUT, DELETE, DOCUMENT, EXTRA, NO_RECENT, PANEL, PANELS, PASTE, QUIT, SELECT_ALL};
 use crate::{Mode, PdfCraftApp, QuickTool};
 use craft::pages::PageDisplay;
@@ -138,6 +139,49 @@ pub(crate) fn shared_catalog(mac: bool) -> Option<AppCatalog> {
     cell.get_or_init(|| catalog(mac).ok()).clone()
 }
 
+/// Stable command rows for one interface language. Only override the displayed title:
+/// the drawer also searches the English catalog label and the command id.
+#[derive(Default)]
+pub(crate) struct CommandTitles {
+    lang: Option<Lang>,
+    rows: Vec<(CommandRef, Option<Arc<str>>)>,
+    fixed: CommandStates,
+}
+
+impl CommandTitles {
+    fn new(lang: Lang) -> Self {
+        let mut rows = Vec::new();
+        let mut add = |command: CommandRef, english: &str| {
+            let title = i18n::tr_id(lang, &command.id, english);
+            rows.push((command, (title != english).then(|| Arc::from(title))));
+        };
+        for spec in engine::COMMANDS {
+            add(CommandRef::new(spec.id), spec.label);
+        }
+        for &(id, label, _) in EXTRA {
+            add(CommandRef::new(id), label);
+        }
+        for &(_, name, label) in PANELS {
+            add(menus::panel_command(name), label);
+        }
+        // Catalog-only controls keep the framework's default state unless they have
+        // their own per-frame rule (the assistant needs an open document).
+        let mut fixed = CommandStates::new();
+        for &(id, label, _) in CATALOG_ONLY {
+            #[cfg(not(target_arch = "wasm32"))]
+            if id == super::TOGGLE_READING_ASSISTANT {
+                add(CommandRef::new(id), label);
+                continue;
+            }
+            let title = i18n::tr_id(lang, id, label);
+            if title != label {
+                fixed.set(CommandRef::new(id), CommandState::new().title(title));
+            }
+        }
+        Self { lang: Some(lang), rows, fixed }
+    }
+}
+
 /// The command state for this frame: the gate, the catalog and a state row for every command. The rows go into the
 /// app's tracked states (`PdfCraftApp::command_states`) only when one changed, so the runtime reads them again only then.
 pub(crate) fn command_input(app: &mut PdfCraftApp, ctx: &egui::Context) -> CommandInput {
@@ -154,17 +198,25 @@ pub(crate) fn command_input(app: &mut PdfCraftApp, ctx: &egui::Context) -> Comma
     if let Some(catalog) = shared_catalog(super::mac_shortcuts(ctx)) {
         input = input.catalog(catalog);
     }
-    let mut commands: Vec<CommandRef> = engine::COMMANDS.iter().map(|s| CommandRef::new(s.id)).collect();
-    commands.extend(EXTRA.iter().map(|(id, ..)| CommandRef::new(*id)));
-    commands.extend((0..app.recent.len()).map(|index| CommandRef::with_params("file.open_recent", serde_json::json!({ "index": index }))));
-    commands.extend((0..app.views.len()).map(|index| CommandRef::with_params(DOCUMENT, serde_json::json!({ "index": index }))));
-    commands.extend(PANELS.iter().map(|(_, name, _)| menus::panel_command(name)));
-    #[cfg(not(target_arch = "wasm32"))]
-    commands.push(CommandRef::new(super::TOGGLE_READING_ASSISTANT));
-    let mut states = CommandStates::new();
-    for command in commands {
-        let state = state_of(app, ctx, &command, gated);
-        states.set(command, state);
+    let lang = i18n::current();
+    if app.command_titles.lang != Some(lang) {
+        app.command_titles = CommandTitles::new(lang);
+    }
+    let mut states = app.command_titles.fixed.clone();
+    for (command, title) in &app.command_titles.rows {
+        let mut state = state_of(app, ctx, command, gated);
+        if let Some(title) = title {
+            state = state.title(Arc::clone(title));
+        }
+        states.set(command.clone(), state);
+    }
+    // Recent files and open tabs have per-instance names supplied by the menus.
+    for (id, count) in [("file.open_recent", app.recent.len()), (DOCUMENT, app.views.len())] {
+        for index in 0..count {
+            let command = CommandRef::with_params(id, serde_json::json!({ "index": index }));
+            let state = state_of(app, ctx, &command, gated);
+            states.set(command, state);
+        }
     }
     if *app.command_states != states {
         *app.command_states = states;
@@ -176,13 +228,6 @@ fn state_of(app: &PdfCraftApp, ctx: &egui::Context, command: &CommandRef, gated:
     let enabled = enabled(app, ctx, command);
     // L-72: on a control whose label shows whole, the tooltip is the hint alone (with the chord), as production's.
     let mut state = CommandState::new().enabled(enabled).hint_alone(true);
-    #[cfg(not(target_arch = "wasm32"))]
-    if command.id == super::TOGGLE_READING_ASSISTANT {
-        state = state.title(tl!("Reading assistant"));
-    }
-    if matches!(command.id.as_str(), "comment.freetext" | "comment.highlight" | "comment.underline") {
-        state = state.title(super::control_label(&command.id));
-    }
     if let Some(checked) = checked(app, command) {
         state = state.checked(checked);
     }

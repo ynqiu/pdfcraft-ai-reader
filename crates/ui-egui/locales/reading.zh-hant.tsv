@@ -1,0 +1,41 @@
+	Reading assistant	AI 閱讀助理
+	Summarize this page	產生本頁摘要
+	Translate this page	翻譯本頁
+	Personal bookmarks	個人書籤
+	Document outline	文件大綱
+	Annotation list	註解清單
+	Hide navigation sidebar	隱藏導覽側邊欄
+	Bookmark current page	將目前頁面加入書籤
+	Open PDF in new tab…	在新分頁開啟 PDF…
+	Two-page view with separate cover	雙頁檢視，封面單獨顯示
+	Full screen mode with menu bar	全螢幕時顯示選單列
+	Show or hide the side panel	顯示或隱藏側邊面板
+	Show or hide the Tools panel	顯示或隱藏工具面板
+	Reset side panels	重設側邊面板
+	Freehand-Highlight	手繪螢光標示
+	Add Bates numbering to files…	為檔案新增 Bates 編號…
+	Enhance scanned file…	增強掃描檔案…
+	New bookmarks from text styles…	依文字樣式建立書籤…
+	Page properties…	頁面屬性…
+	Select all	全選
+	Switch theme	切換佈景主題
+	Dock navigation rail on Left	將導覽列停駐在左側
+	Dock navigation rail on Right	將導覽列停駐在右側
+	Show navigation controls at the Top	在頂端顯示導覽控制項
+	Show navigation controls in the Rail	在導覽列中顯示導覽控制項
+	Toggle fit	切換頁面縮放模式
+	Paste bookmarks	貼上書籤
+	Side panel	側邊面板
+	Switch to document	切換至文件
+	Tool group	工具群組
+	Edit toolbar	編輯工具列
+	Search Tools	搜尋工具
+	All Tools	所有工具
+	Drag tools to or from the toolbar.	拖曳工具即可將其加入工具列或從工具列移除。
+	Restore Defaults	還原預設值
+	In toolbar	已在工具列中
+	Search commands	搜尋指令
+	Search commands, tools and panels…	搜尋指令、工具和面板…
+	Commands	指令
+	↑↓ navigate  Enter run  Esc close	↑↓ 選擇　Enter 執行　Esc 關閉
+@plural	{n} result|{n} results	{n} 個結果

@@ -1621,6 +1621,39 @@ mod tests {
     }
 
     #[test]
+    fn toolbar_drawer_follows_the_interface_language_and_searches_both_names() {
+        use egui::accesskit::Role;
+
+        if !crate::i18n::needs_catalogs() {
+            return;
+        }
+        let mut h = editing_toolbar();
+        let ctx = h.ctx.clone();
+        h.get_by_role_and_label(Role::Button, "Edit toolbar").click();
+        h.run_steps(4);
+        h.get_by_role_and_label(Role::ListItem, "Personal bookmarks");
+        h.state_mut().set_option(&ctx, "language", "zh-hans").unwrap();
+        h.run_steps(4);
+        h.get_by_role_and_label(Role::ListItem, "阅读");
+        h.get_by_role_and_label(Role::ListItem, "文档大纲");
+        h.get_by_role_and_label(Role::Button, "恢复默认设置");
+        for query in ["书签", "Personal bookmarks"] {
+            let field = h.get_by_role_and_label(Role::TextInput, "搜索工具");
+            field.click();
+            h.run_steps(2);
+            h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+            h.get_by_role_and_label(Role::TextInput, "搜索工具").type_text(query);
+            h.run_steps(4);
+            h.get_by_role_and_label(Role::ListItem, "个人书签");
+            assert!(h.query_by_role_and_label(Role::ListItem, "文档大纲").is_none());
+        }
+        h.state_mut().set_option(&ctx, "language", "en").unwrap();
+        h.run_steps(4);
+        h.get_by_role_and_label(Role::ListItem, "Personal bookmarks");
+        assert!(h.query_by_role_and_label(Role::ListItem, "个人书签").is_none());
+    }
+
+    #[test]
     fn the_header_fit_to_width_button_follows_zoom_and_tracks_the_window() {
         use crate::canvas::Fit;
         use egui::accesskit::Role;

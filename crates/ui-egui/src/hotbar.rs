@@ -179,6 +179,41 @@ pub(crate) fn slots(app: &PdfCraftApp) -> Vec<ToolSlot<String>> {
     slots_with(app, &app.hotbar.tools)
 }
 
+/// Command ids identify groups, but abbreviations such as "a11y" are not UI labels.
+fn family_title(family: &str) -> &str {
+    match family {
+        "ai" => tl!("AI assistant"),
+        "reader" => tl!("Read"),
+        "view" => tl!("View"),
+        "file" => tl!("File"),
+        "window" => tl!("Window"),
+        "print" => tl!("Print"),
+        "create" => tl!("Create"),
+        "export" => tl!("Export"),
+        "ui" => tl!("Interface"),
+        "comment" => tl!("Comments"),
+        "measure" => tl!("Measure"),
+        "edit" => tl!("Edit"),
+        "form" => tl!("Forms"),
+        "standards" => tl!("Standards"),
+        "actions" => tl!("Actions"),
+        "doc" => tl!("Document"),
+        "sign" => tl!("Sign"),
+        "optimize" => tl!("Optimize"),
+        "app" => tl!("Application"),
+        "tools" => tl!("Tools"),
+        "ocr" => tl!("Recognize text"),
+        "a11y" => tl!("Accessibility"),
+        "protect" => tl!("Protect"),
+        "redact" => tl!("Redact"),
+        "page" => tl!("Pages"),
+        "bookmark" => tl!("Bookmarks"),
+        "prepress" => tl!("Print production"),
+        "help" => tl!("Help"),
+        _ => tl!(family),
+    }
+}
+
 /// The registry's commands grouped by family (the id up to its first dot) for the drawer.
 fn drawer_groups() -> Vec<DrawerGroup<String>> {
     let mut families: Vec<(&str, Vec<RailTool<String>>)> = Vec::new();
@@ -189,16 +224,7 @@ fn drawer_groups() -> Vec<DrawerGroup<String>> {
             None => families.push((family, vec![rail_tool(spec.id)])),
         }
     }
-    families
-        .into_iter()
-        .map(|(family, tools)| {
-            let mut name = family.to_owned();
-            if let Some(first) = name.get_mut(..1) {
-                first.make_ascii_uppercase();
-            }
-            DrawerGroup::new(name, tools)
-        })
-        .collect()
+    families.into_iter().map(|(family, tools)| DrawerGroup::new(family_title(family), tools)).collect()
 }
 
 /// The toolbar's dock panel, titled `title`: its column is whole tool columns wide (a rail grid of `cells` cells, which

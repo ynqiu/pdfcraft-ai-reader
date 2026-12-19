@@ -267,6 +267,7 @@ pub struct PdfCraftApp {
     pub(crate) desktop_toolbar_layout: bool,
     /// The app-scope command states the runtime reads, written each frame only when a command's state changed.
     pub(crate) command_states: craft::ui::contract::Tracked<craft::ui::runtime::commands::CommandStates>,
+    pub(crate) command_titles: commands::catalog::CommandTitles,
     /// What the dock reads of the panels' specs, refreshed before each dock pass.
     pub(crate) dock_specs: craft::ui::contract::Tracked<side_panels::DockSpecs>,
     /// The dock panels shown this pass (the rest hidden), moved only when the set changes.

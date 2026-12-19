@@ -300,6 +300,7 @@ impl PdfCraftApp {
             dock_specs: Default::default(),
             dock_shown: Default::default(),
             command_states: Default::default(),
+            command_titles: Default::default(),
             rail_side: craft::behavior::DockSide::End,
             rail_controls_top: false,
             session: Session::new(),

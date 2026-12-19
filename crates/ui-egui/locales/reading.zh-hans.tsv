@@ -317,3 +317,37 @@
 	Model service	模型服务
 	Manual search	手动搜索
 	Conversation history and sync	对话记录与同步
+	Personal bookmarks	个人书签
+	Document outline	文档大纲
+	Annotation list	批注列表
+	Full screen mode with menu bar	全屏时显示菜单栏
+	Show or hide the side panel	显示或隐藏侧边栏
+	Show or hide the Tools panel	显示或隐藏工具面板
+	Reset side panels	重置侧边栏
+	Freehand-Highlight	手绘高亮
+	Add Bates numbering to files…	为文件添加贝茨编号…
+	Enhance scanned file…	增强扫描文件…
+	New bookmarks from text styles…	根据文本样式创建书签…
+	Page properties…	页面属性…
+	Select all	全选
+	Switch theme	切换主题
+	Dock navigation rail on Left	将导航栏停靠在左侧
+	Dock navigation rail on Right	将导航栏停靠在右侧
+	Show navigation controls at the Top	在顶部显示导航控件
+	Show navigation controls in the Rail	在导航栏中显示导航控件
+	Toggle fit	切换页面适应方式
+	Paste bookmarks	粘贴书签
+	Side panel	侧边栏
+	Switch to document	切换到文档
+	Tool group	工具组
+	Edit toolbar	编辑工具栏
+	Search Tools	搜索工具
+	All Tools	所有工具
+	Drag tools to or from the toolbar.	将工具拖入工具栏即可添加，拖出即可移除。
+	Restore Defaults	恢复默认设置
+	In toolbar	已在工具栏中
+	Search commands	搜索命令
+	Search commands, tools and panels…	搜索命令、工具和面板…
+	Commands	命令
+	↑↓ navigate  Enter run  Esc close	↑↓ 选择　Enter 执行　Esc 关闭
+@plural	{n} result|{n} results	{n} 个结果
