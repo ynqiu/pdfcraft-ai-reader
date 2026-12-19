@@ -203,20 +203,21 @@ pub(crate) fn command_input(app: &mut PdfCraftApp, ctx: &egui::Context) -> Comma
         app.command_titles = CommandTitles::new(lang);
     }
     let mut states = app.command_titles.fixed.clone();
-    for (command, title) in &app.command_titles.rows {
-        let mut state = state_of(app, ctx, command, gated);
-        if let Some(title) = title {
-            state = state.title(Arc::clone(title));
-        }
-        states.set(command.clone(), state);
-    }
-    // Recent files and open tabs have per-instance names supplied by the menus.
+    // Menus supply their own file names. The board resolves states by id, ignoring
+    // parameters, so the drawer's translated "Open Recent" row must come last.
     for (id, count) in [("file.open_recent", app.recent.len()), (DOCUMENT, app.views.len())] {
         for index in 0..count {
             let command = CommandRef::with_params(id, serde_json::json!({ "index": index }));
             let state = state_of(app, ctx, &command, gated);
             states.set(command, state);
         }
+    }
+    for (command, title) in &app.command_titles.rows {
+        let mut state = state_of(app, ctx, command, gated);
+        if let Some(title) = title {
+            state = state.title(Arc::clone(title));
+        }
+        states.set(command.clone(), state);
     }
     if *app.command_states != states {
         *app.command_states = states;

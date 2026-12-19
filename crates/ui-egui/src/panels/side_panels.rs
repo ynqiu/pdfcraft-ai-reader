@@ -1631,6 +1631,7 @@ mod tests {
         // The default unit-test host has no catalogs. The drawer's own controls
         // read the host's vocabulary, independently of the app's command labels.
         h.state_mut().host = std::sync::Arc::new(craft::host::Host::builder(crate::APP_INFO).i18n(crate::i18n::host_catalogs()).build());
+        h.state_mut().recent.push(crate::RecentFile { name: "one.pdf".into(), path: "/nowhere/one.pdf".into(), pages: 1, size: 0 });
         let ctx = h.ctx.clone();
         h.get_by_role_and_label(Role::Button, "Edit toolbar").click();
         h.run_steps(4);
@@ -1640,14 +1641,14 @@ mod tests {
         h.get_by_role_and_label(Role::ListItem, "阅读");
         h.get_by_role_and_label(Role::ListItem, "文档大纲");
         h.get_by_role_and_label(Role::Button, "恢复默认设置");
-        for query in ["书签", "Personal bookmarks"] {
+        for (query, expected) in [("Open Recent", "打开最近的文件"), ("书签", "个人书签"), ("Personal bookmarks", "个人书签")] {
             let field = h.get_by_role_and_label(Role::TextInput, "搜索工具");
             field.click();
             h.run_steps(2);
             h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
             h.get_by_role_and_label(Role::TextInput, "搜索工具").type_text(query);
             h.run_steps(4);
-            h.get_by_role_and_label(Role::ListItem, "个人书签");
+            h.get_by_role_and_label(Role::ListItem, expected);
             assert!(h.query_by_role_and_label(Role::ListItem, "文档大纲").is_none());
         }
         h.state_mut().set_option(&ctx, "language", "en").unwrap();
