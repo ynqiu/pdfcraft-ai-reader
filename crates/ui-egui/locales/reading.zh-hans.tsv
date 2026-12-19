@@ -80,7 +80,6 @@
 	API key (optional)	API 密钥（可选）
 	Credentials stay in memory. Changing the URL or key starts a new conversation for this service.	凭据仅保存在内存中。更换地址或密钥会为该服务开始新对话。
 	Enter the service's base URL.	请输入服务地址。
-	Close window	关闭窗口
 	Ollama reached its output limit. Ask for a shorter answer or select a smaller passage.	Ollama 已达到输出长度上限。请要求更简短的回答，或缩小选区后重试。
 	Enter the provider’s model ID	输入服务商提供的模型 ID
 	Paste an API key	粘贴 API 密钥
@@ -216,7 +215,6 @@
 	Default model	默认模型
 	Set model…	设置模型…
 	No supported local assistants found.	未检测到支持的本机助手。
-	Check again	重新检测
 	Install {cli}, then check again in Model settings.	请先安装 {cli}，然后在「模型设置」中重新检测。
 	Anthropic via Claude Code	Anthropic（通过本机 Claude Code）
 	Enter an OpenCode provider/model in Model settings.	请先在「模型设置」中填写 OpenCode 的提供方/模型。
@@ -264,7 +262,6 @@
 	Scroll up for warmer paper, down for cooler paper.	向上滚动让纸面更暖，向下滚动让纸面更冷。
 	Sources	来源
 	Automatic search	自动搜索
-	Add files…	添加文件…
 	Choose a search folder…	选择搜索文件夹…
 	Search the web	搜索网页
 	Remove source {name}	移除来源 {name}
@@ -365,7 +362,6 @@
 	Pasteboard	页面背景
 	Scroll bars	滚动条
 	Change view	更改视图
-	Page text	页面文本
 	Page {page} of {count}	第 {page} 页，共 {count} 页
 	Drop to open the files	松开即可打开文件
 	Split view documents	分屏文档
