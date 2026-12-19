@@ -90,7 +90,7 @@ fn controls(app: &mut PdfCraftApp, ui: &mut Ui, placement: Placement) {
     let (field_rect, _) = ui.allocate_exact_size(field_size, egui::Sense::hover());
     let focus_page =
         !ui.is_sizing_pass() && ui.ctx().data_mut(|data| data.remove_temp::<bool>(input_id.with("rail-placement-focus"))).unwrap_or_default();
-    let page_field = TextField::new("Current page", Bind::bound(&mut view.page_input))
+    let page_field = TextField::new(tl!("Current page"), Bind::bound(&mut view.page_input))
         .id(input_id)
         .tooltip(of.clone())
         .centred()
@@ -151,7 +151,7 @@ fn controls(app: &mut PdfCraftApp, ui: &mut Ui, placement: Placement) {
     let zoom_width = if top { field_size.x * ZOOM_CELLS } else { ui.available_width() };
     let zoom_size = egui::vec2(zoom_width, field_size.y);
     let (zoom_rect, _) = ui.allocate_exact_size(zoom_size, egui::Sense::hover());
-    let field = ZoomField::new("Zoom", view.canvas_view(), page_size).scale(ZoomScale::Points).show_at(ui, zoom_rect);
+    let field = ZoomField::new(tl!("Zoom"), view.canvas_view(), page_size).scale(ZoomScale::Points).show_at(ui, zoom_rect);
     if let Some(edited) = field.view.committed() {
         view.apply_canvas_view(edited);
     }
@@ -177,8 +177,9 @@ fn controls(app: &mut PdfCraftApp, ui: &mut Ui, placement: Placement) {
 
     // The rows' marks come from the commands' checked state (the catalog), not from here.
     let display_icon = if view.view.display == PageDisplay::Single { "file-text" } else { "columns-2" };
-    let display = IconButton::new(IconId::new(display_icon)).label("Page display").popup(PopupKind::Menu).show(ui);
-    Menu::new("Page display").opened_by(&display.response, Trigger::Press).show(ui, |ui, _| {
+    let display_label = tl!("Page display");
+    let display = IconButton::new(IconId::new(display_icon)).label(display_label).popup(PopupKind::Menu).show(ui);
+    Menu::new(display_label).opened_by(&display.response, Trigger::Press).show(ui, |ui, _| {
         for command in [
             "view.layout.single",
             "view.layout.two_up",

@@ -351,3 +351,49 @@
 	Commands	命令
 	↑↓ navigate  Enter run  Esc close	↑↓ 选择　Enter 执行　Esc 关闭
 @plural	{n} result|{n} results	{n} 个结果
+	Title Bar	标题栏
+	Toolbar	工具栏
+	Close {tab}	关闭“{tab}”
+	{tab}, modified	{tab}，已修改
+	More tabs	更多标签页
+	Close {name}	关闭“{name}”
+	View {n}	视图 {n}
+	Horizontal scroll bar	水平滚动条
+	Vertical scroll bar	垂直滚动条
+	Page content	页面内容
+	Dock	面板停靠区
+	Pasteboard	页面背景
+	Scroll bars	滚动条
+	Change view	更改视图
+	Page text	页面文本
+	Page {page} of {count}	第 {page} 页，共 {count} 页
+	Drop to open the files	松开即可打开文件
+	Split view documents	分屏文档
+	Tab group	标签页组
+	Group name	组名
+	Grey	灰色
+	New tab in group	在组内新建标签页
+	Close group	关闭标签页组
+	{name}: Click to expand	点击展开“{name}”
+	{name}: Click to collapse, right-click to edit	点击收起“{name}”，右键点击可编辑
+	{name} (pinned)	{name}（已固定）
+	Remove from group	从组中移除
+	Move to another group	移至其他组
+	Add tab to new group	将标签页添加到新组
+	Add tab to group	将标签页添加到组
+	New group	新建组
+	Unpin tab	取消固定标签页
+	Pin tab	固定标签页
+	Duplicate tab	复制标签页
+	Move tab group	移动标签页组
+	Move panel column	移动面板列
+	Collapse column to icons	将此列收起为图标
+	Expand column	展开此列
+	Show in two columns	分两列显示
+	Show in one column	单列显示
+	Move panel window	移动面板窗口
+	Close panel window	关闭面板窗口
+	Panel Menu	面板菜单
+	Choose a workspace	选择工作区
+	Pane options	窗格选项
+document tab	Tab	标签页

@@ -877,7 +877,7 @@ pub fn dock(app: &mut PdfCraftApp, ui: &mut Ui) {
         .tab_close_buttons(true)
         .floating_grip(true)
         .floating_rounded_body(true);
-    let area = DockArea::new("Dock", Bind::given(workspace), &specs, &mut panels, config).hide(HidePanels::Except(&shown)).top_inset(inset);
+    let area = DockArea::new(tl!("Dock"), Bind::given(workspace), &specs, &mut panels, config).hide(HidePanels::Except(&shown)).top_inset(inset);
     let output = match anchor {
         Some(panel) => area.rail_footer(panel).show(ui),
         None => area.show(ui),
@@ -1628,6 +1628,9 @@ mod tests {
             return;
         }
         let mut h = editing_toolbar();
+        // The default unit-test host has no catalogs. The drawer's own controls
+        // read the host's vocabulary, independently of the app's command labels.
+        h.state_mut().host = std::sync::Arc::new(craft::host::Host::builder(crate::APP_INFO).i18n(crate::i18n::host_catalogs()).build());
         let ctx = h.ctx.clone();
         h.get_by_role_and_label(Role::Button, "Edit toolbar").click();
         h.run_steps(4);

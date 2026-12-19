@@ -500,7 +500,7 @@ fn show_tab_context_menu(app: &mut PdfCraftApp, ui: &mut egui::Ui, place: Place,
     let reveal_label = if cfg!(target_os = "macos") { tl!("Reveal in Finder") } else { tl!("Reveal in File Explorer") }.to_string();
     let mut open = true;
     let mut chosen: Option<Action> = None;
-    let menu = Menu::context(tl!("Tab").to_string(), response).open(Bind::bound(&mut open)).show(ui, |ui, _| {
+    let menu = Menu::context(tl_ctx!("document tab", "Tab").to_string(), response).open(Bind::bound(&mut open)).show(ui, |ui, _| {
         let group_label = |g: &crate::tab_group::TabGroup| {
             let label = if g.title.is_empty() { tl!(g.color.name()) } else { g.title.as_str() };
             format!("● {label}")

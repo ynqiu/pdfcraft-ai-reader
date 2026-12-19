@@ -39,3 +39,56 @@
 	Commands	指令
 	↑↓ navigate  Enter run  Esc close	↑↓ 選擇　Enter 執行　Esc 關閉
 @plural	{n} result|{n} results	{n} 個結果
+	Title Bar	標題列
+	Toolbar	工具列
+	Close {tab}	關閉「{tab}」
+	{tab}, modified	{tab}，已修改
+	More tabs	更多分頁
+	Close {name}	關閉「{name}」
+	View {n}	檢視 {n}
+	Horizontal scroll bar	水平捲軸
+	Vertical scroll bar	垂直捲軸
+	Page content	頁面內容
+	Dock	面板停駐區
+	Pasteboard	頁面背景
+	Scroll bars	捲軸
+	Change view	變更檢視
+	Page text	頁面文字
+	Page {page} of {count}	第 {page} 頁，共 {count} 頁
+	Drop to open the files	放開即可開啟檔案
+	Split view documents	分割檢視文件
+	Tab group	分頁群組
+	Group name	群組名稱
+	Grey	灰色
+	New tab in group	在群組中新增分頁
+	Close group	關閉分頁群組
+	{name}: Click to expand	按一下以展開「{name}」
+	{name}: Click to collapse, right-click to edit	按一下以收合「{name}」，按右鍵可編輯
+	{name} (pinned)	{name}（已釘選）
+	Remove from group	從群組移除
+	Move to another group	移至其他群組
+	Add tab to new group	將分頁加入新群組
+	Add tab to group	將分頁加入群組
+	New group	新增群組
+	Unpin tab	取消釘選分頁
+	Pin tab	釘選分頁
+	Duplicate tab	複製分頁
+	Move tab group	移動分頁群組
+	Move panel column	移動面板欄
+	Collapse column to icons	將此欄收合為圖示
+	Expand column	展開此欄
+	Show in two columns	以兩欄顯示
+	Show in one column	以單欄顯示
+	Move panel window	移動面板視窗
+	Close panel window	關閉面板視窗
+	Panel Menu	面板選單
+	Choose a workspace	選擇工作區
+	Pane options	窗格選項
+document tab	Tab	分頁
+	Border	框線
+	Scroll up for warmer paper, down for cooler paper.	向上捲動可讓紙張色調偏暖，向下捲動則偏冷。
+	Paper colour	紙張顏色
+	Original paper	原色紙張
+	Warm paper	暖色紙張
+	Dark paper	深色紙張
+	Modes	模式
