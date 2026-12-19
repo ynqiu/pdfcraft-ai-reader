@@ -32,6 +32,7 @@ pub(crate) enum Action {
     CloseGroup(crate::tab_group::TabGroupId),
     Reopen,
     Reveal(DocId),
+    CopyFilePath(DocId),
     Rename(DocId),
     /// Split right (or down) with a tab, by its view key.
     Split {
@@ -149,6 +150,21 @@ impl crate::PdfCraftApp {
             Action::Reveal(id) => {
                 if let Some(path) = self.session.get(id).and_then(|d| d.path.clone()) {
                     reveal_on_jobs(self, PathBuf::from(path));
+                }
+            }
+            Action::CopyFilePath(id) => {
+                let Some(path) = self.session.get(id).and_then(|d| d.path.as_deref()) else {
+                    return;
+                };
+                // Keep the path the user opened, including any symlinks.
+                let absolute = std::path::absolute(path);
+                let Some(text) = absolute.as_deref().ok().and_then(|p| p.to_str()) else {
+                    self.notify_tr("Could not determine the full file path");
+                    return;
+                };
+                self.cancel_text_copies();
+                if self.put_text(text) {
+                    self.notify_tr("File path copied");
                 }
             }
             Action::Rename(id) => self.start_rename(ctx, id),
@@ -322,6 +338,38 @@ mod tests {
     }
 
     #[test]
+    fn copy_file_path_uses_the_clicked_tab_without_activating_it() {
+        use craft::platform::clipboard::{Clipboard, EventClipboard};
+        use std::sync::Mutex;
+
+        let path = "reports/年度 report.pdf";
+        let copied = Arc::new(Mutex::new(Vec::new()));
+        let writes = copied.clone();
+        let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
+            crate::PdfCraftApp::install_runtime(&cc.egui_ctx);
+            let mut app = app();
+            app.clipboard = Clipboard::new(EventClipboard::new(
+                || 0,
+                move |flavors| {
+                    *writes.lock().unwrap() = flavors[0].data.clone();
+                    Ok(0)
+                },
+            ));
+            app.open_bytes(&cc.egui_ctx, "年度 report.pdf", Some(path.into()), PDF.to_vec()).unwrap();
+            app.open_bytes(&cc.egui_ctx, "second.pdf", Some("second.pdf".into()), PDF.to_vec()).unwrap();
+            app
+        });
+        h.run_steps(8);
+        h.get_by_role_and_label(Role::Tab, "年度 report.pdf").click_secondary();
+        h.run_steps(2);
+        h.get_by_label("Copy file path").click();
+        h.run_steps(3);
+        assert_eq!(h.state().active, Some(1));
+        let expected = std::env::current_dir().unwrap().join("reports").join("年度 report.pdf");
+        assert_eq!(*copied.lock().unwrap(), expected.to_str().unwrap().as_bytes());
+    }
+
+    #[test]
     fn inactive_tab_menu_closes_target_and_disables_unavailable_actions() {
         let ctx = &egui::Context::default();
         let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
@@ -340,6 +388,7 @@ mod tests {
         assert!(h.get_by_label("Reopen Closed Tab").accesskit_node().is_disabled());
         let reveal_label = if cfg!(target_os = "macos") { "Reveal in Finder" } else { "Reveal in File Explorer" };
         assert!(h.get_by_label(reveal_label).accesskit_node().is_disabled());
+        assert!(h.get_by_label("Copy file path").accesskit_node().is_disabled());
         assert_eq!(h.state().active, Some(1));
         h.get_by_label("Close Tab").click();
         h.run_steps(3);

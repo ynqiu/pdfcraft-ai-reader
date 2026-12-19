@@ -381,6 +381,9 @@
 	Unpin tab	取消固定标签页
 	Pin tab	固定标签页
 	Duplicate tab	复制标签页
+	Copy file path	拷贝文件路径
+	File path copied	已拷贝文件路径
+	Could not determine the full file path	无法获取完整的文件路径
 	Move tab group	移动标签页组
 	Move panel column	移动面板列
 	Collapse column to icons	将此列收起为图标

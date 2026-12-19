@@ -73,6 +73,9 @@
 	Unpin tab	取消釘選分頁
 	Pin tab	釘選分頁
 	Duplicate tab	複製分頁
+	Copy file path	複製檔案路徑
+	File path copied	已複製檔案路徑
+	Could not determine the full file path	無法取得完整的檔案路徑
 	Move tab group	移動分頁群組
 	Move panel column	移動面板欄
 	Collapse column to icons	將此欄收合為圖示

@@ -485,7 +485,7 @@ fn show_tab_context_menu(app: &mut PdfCraftApp, ui: &mut egui::Ui, place: Place,
     let view_idx = app.tab_with_key(tab);
     let view = view_idx.and_then(|i| app.views.get(i));
     let doc = view.map(|v| v.id);
-    let path = doc.and_then(|id| app.session.get(id)).and_then(|d| d.path.clone());
+    let has_path = doc.and_then(|id| app.session.get(id)).and_then(|d| d.path.as_deref()).is_some_and(|path| !path.is_empty());
     let can_reopen = !app.closed_tabs.is_empty();
     let is_pinned = view.is_some_and(|v| v.pinned);
     let current_group = view.and_then(|v| v.group);
@@ -574,12 +574,17 @@ fn show_tab_context_menu(app: &mut PdfCraftApp, ui: &mut egui::Ui, place: Place,
             chosen = Some(Action::Split { tab, down: true });
         }
         ui.separator();
-        if MenuItem::new(reveal_label.clone()).enabled(CAN_REVEAL && path.is_some()).show(ui).ran
+        if MenuItem::new(reveal_label.clone()).enabled(CAN_REVEAL && has_path).show(ui).ran
             && let Some(id) = doc
         {
             chosen = Some(Action::Reveal(id));
         }
-        if MenuItem::new(tl!("Rename…").to_string()).enabled(CAN_REVEAL && path.is_some()).show(ui).ran
+        if MenuItem::new(tl!("Copy file path").to_string()).enabled(has_path).show(ui).ran
+            && let Some(id) = doc
+        {
+            chosen = Some(Action::CopyFilePath(id));
+        }
+        if MenuItem::new(tl!("Rename…").to_string()).enabled(CAN_REVEAL && has_path).show(ui).ran
             && let Some(id) = doc
         {
             chosen = Some(Action::Rename(id));
