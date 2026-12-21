@@ -357,27 +357,17 @@ impl Typesetter<'_> {
         cells
     }
 
-    /// Extend the straight stems between the curls as more branches are added.
-    /// The width and stroke follow the text size; only the height follows the rows.
-    fn brace_cases(body: MathBox, size: f32, right: bool) -> MathBox {
-        let ink = body.ink_bounds();
-        if !ink.is_finite() || ink.height() <= 0. {
-            return body;
-        }
-        let weight = size * 0.068;
-        let width = size * 0.43;
-        let bearing = size * 0.16;
-        let top = ink.top() - weight;
-        let bottom = ink.bottom() + weight;
-        let mid = (top + bottom) * 0.5;
-        let curl = (size * 0.56).min((bottom - top) / 4.);
-        let point = |x, y| pos2(bearing + width * if right { 1. - x } else { x }, y);
+    /// Extend the stems between the curls. The first coordinate runs from the
+    /// central tip (0) towards the expression (1), the second along the brace.
+    fn brace_points(start: f32, end: f32, size: f32, point: impl Fn(f32, f32) -> Pos2) -> Vec<Vec2> {
+        let mid = (start + end) * 0.5;
+        let curl = (size * 0.56).min((end - start) / 4.);
         let mut points = Vec::new();
         for (from, c1, c2, to) in [
-            ((1., top), (0.52, top), (0.5, top + curl * 0.5), (0.5, top + curl)),
+            ((1., start), (0.52, start), (0.5, start + curl * 0.5), (0.5, start + curl)),
             ((0.5, mid - curl), (0.5, mid - curl * 0.5), (0.48, mid), (0., mid)),
             ((0., mid), (0.48, mid), (0.5, mid + curl * 0.5), (0.5, mid + curl)),
-            ((0.5, bottom - curl), (0.5, bottom - curl * 0.5), (0.52, bottom), (1., bottom)),
+            ((0.5, end - curl), (0.5, end - curl * 0.5), (0.52, end), (1., end)),
         ] {
             let curve = egui::epaint::CubicBezierShape::from_points_stroke(
                 [from, c1, c2, to].map(|(x, y)| point(x, y)),
@@ -388,6 +378,20 @@ impl Typesetter<'_> {
             points.extend(curve.flatten(Some(size * 0.009)).into_iter().map(|pos| pos.to_vec2()));
         }
         points.dedup();
+        points
+    }
+
+    fn brace_cases(body: MathBox, size: f32, right: bool) -> MathBox {
+        let ink = body.ink_bounds();
+        if !ink.is_finite() || ink.height() <= 0. {
+            return body;
+        }
+        let weight = size * 0.068;
+        let width = size * 0.43;
+        let bearing = size * 0.16;
+        let top = ink.top() - weight;
+        let bottom = ink.bottom() + weight;
+        let points = Self::brace_points(top, bottom, size, |x, y| pos2(bearing + width * if right { 1. - x } else { x }, y));
         let brace = MathBox {
             width: width + bearing * 2.,
             above: (-top + weight / 2.).max(0.),
@@ -399,6 +403,34 @@ impl Typesetter<'_> {
         let (mut out, trailing, clearance) =
             if right { (body, brace, ink.right() + bearing - brace_ink.left()) } else { (brace, body, brace_ink.right() + bearing - ink.left()) };
         out.place(trailing, out.width.max(clearance), 0.);
+        out
+    }
+
+    /// Size the brace to the expression alone. The enclosing limit centers the
+    /// caption independently, even if it is wider than the expression.
+    fn horizontal_brace(body: MathBox, size: f32, top: bool) -> MathBox {
+        let ink = body.ink_bounds();
+        if !ink.is_finite() || body.width <= 0. {
+            return body;
+        }
+        let left = ink.left().min(0.);
+        let width = body.width.max(ink.right()) - left;
+        let weight = size * 0.055;
+        let depth = (size * 0.29).min(width * 0.32);
+        // Keep adjacent captions level across words with and without descenders,
+        // while clearing tall fractions and any protruding glyphs.
+        let extent = if top { body.above.max(-ink.top()) } else { body.below.max(ink.bottom()) };
+        let tip = extent + size * 0.06 + weight / 2. + depth;
+        let sign = if top { -1. } else { 1. };
+        let points = Self::brace_points(0., width, size, |toward, x| pos2(x, sign * (tip - depth * toward)));
+        let mut out = MathBox { width, ..Default::default() };
+        out.place(body, -left, 0.);
+        out.paint.push((Vec2::ZERO, Mark::Path { points, weight }));
+        if top {
+            out.above = tip + weight / 2.;
+        } else {
+            out.below = tip + weight / 2.;
+        }
         out
     }
 
@@ -582,6 +614,7 @@ impl Typesetter<'_> {
                 out
             }
             MNode::Acc { chr, e } => self.accent(*chr, self.sequence(e, size), size),
+            MNode::GroupChr { chr: '⏞' | '⏟', top, e } => Self::horizontal_brace(self.sequence(e, size), size, *top),
             MNode::Bar { top, e } => {
                 let mut out = self.sequence(e, size);
                 let y = if *top {
@@ -851,6 +884,43 @@ mod tests {
         output.textures_delta.clear();
     }
 
+    fn take_brace(body: &mut MathBox) -> (Rect, f32) {
+        let path = body.paint.iter().position(|(_, m)| matches!(m, Mark::Path { .. })).expect("brace path");
+        let (offset, Mark::Path { points, weight }) = body.paint.remove(path) else { unreachable!() };
+        let bounds = Rect::from_points(&points.iter().map(|p| (offset + *p).to_pos2()).collect::<Vec<_>>());
+        (bounds.expand(weight / 2.), weight)
+    }
+
+    #[test]
+    fn horizontal_braces_span_the_expression_and_center_the_caption() {
+        let ctx = craft::ui::testing::Frames::new().ctx;
+        let mut output = ctx.run_ui(Default::default(), |ui| {
+            let ts = Typesetter::new(ui, true);
+            let measure = |source, caption, over| {
+                let mut body = ts.sequence(&parse(source), 20.);
+                let (brace, weight) = take_brace(&mut body);
+                let index = body.paint.iter().position(|(_, m)| matches!(m, Mark::Text(g) if g.text() == caption)).unwrap();
+                let (at, Mark::Text(label)) = body.paint.remove(index) else { unreachable!() };
+                let label = Rect::from_min_size(at.to_pos2(), label.size());
+                let ink = body.ink_bounds();
+                assert!((brace.center().x - label.center().x).abs() < 1.);
+                assert!(brace.left() <= ink.left() && brace.right() >= ink.right(), "{source}: {brace:?} vs {ink:?}");
+                if over {
+                    assert!(label.bottom() < brace.top() && brace.bottom() < ink.top());
+                } else {
+                    assert!(ink.bottom() < brace.top() && brace.bottom() < label.top());
+                }
+                (brace, weight, label.top())
+            };
+            let (short, light, y) = measure(r"\underbrace{\text{SFT}}_{\text{监督微调}}", "监督微调", false);
+            let (long, heavy, other_y) = measure(r"\underbrace{\text{Preference Optimization}}_{\text{偏好优化}}", "偏好优化", false);
+            assert!(long.width() > short.width() && (light - heavy).abs() < 0.1);
+            assert!((y - other_y).abs() < 1.);
+            measure(r"\overbrace{\frac{a}{b}+c}^{\text{合计}}", "合计", true);
+        });
+        output.textures_delta.clear();
+    }
+
     #[test]
     fn piecewise_braces_follow_branch_ink_without_growing_heavier_or_wider() {
         let ctx = craft::ui::testing::Frames::new().ctx;
@@ -858,9 +928,7 @@ mod tests {
             let ts = Typesetter::new(ui, true);
             let measure = |source, size, right| {
                 let mut body = ts.sequence(&parse(source), size);
-                let path = body.paint.iter().position(|(_, m)| matches!(m, Mark::Path { .. })).expect("piecewise brace");
-                let (offset, Mark::Path { points, weight }) = body.paint.remove(path) else { unreachable!() };
-                let brace = Rect::from_points(&points.iter().map(|p| (offset + *p).to_pos2()).collect::<Vec<_>>()).expand(weight / 2.);
+                let (brace, weight) = take_brace(&mut body);
                 let ink = body.ink_bounds();
                 assert!(brace.top() <= ink.top() && brace.bottom() >= ink.bottom());
                 assert!(brace.height() - ink.height() < size * 0.4);
